@@ -1,1 +1,48 @@
-# hobble-business-index
+# Hobble Business Index (HBI)
+
+HBI helps people find businesses, and businesses find customers. It's a searchable index of shops, trades, food, beauty, artists, makers and independent traders. It starts local and is built to grow across the UK and beyond. HBI is part of the Hobble ecosystem, alongside Think Tank, Creative Side Media and Paperless Society.
+
+## What's in this first version
+
+| Page | Route | What it does |
+|---|---|---|
+| Home | `#/` | Hero search, featured businesses, the two sides (public / businesses), categories, a recruitment teaser |
+| Explore | `#/search` | Search by keyword and category, with an "only hiring" filter |
+| Business profile | `#/b/<slug>` | About, services, updates, contact, follow and share |
+| List your business | `#/join` | Sign-up form with a live preview that publishes a profile |
+| Pricing | `#/pricing` | Starter £97 · Unlimited £297 · SAS Pro £497 (indicative founding prices) |
+| Work | `#/work` | Explains the upcoming recruitment module |
+
+The founding example businesses are loaded as **draft sample profiles**: Manny's, Jack, Rated Rich, Charlie, Plaster Craft, Kings Road, Bucci and Circle. Paperless Society is listed as a Hobble partner. Before going live, replace the sample text in `assets/data.js` with real details, and only after each business agrees to be listed.
+
+Reduced motion is supported. When the visitor's device asks for less motion, cards fade in gently instead of sliding, and hover lifts are switched off.
+
+## How it's built
+
+Plain HTML, CSS and JavaScript with no build step, so it deploys to Vercel as a static site.
+
+```
+index.html          page shell (header, footer)
+assets/styles.css   all styling
+assets/data.js      categories, seed businesses, pricing plans
+assets/store.js     data layer (the only file to change for a real database)
+assets/app.js       pages, search, join form, follow/share
+docs/BRIEF.md       the HBI master brief
+```
+
+**Run locally:** `python3 -m http.server` in this folder, then open http://localhost:8000.
+
+**Deploy:** import the repo into Vercel. No settings are needed.
+
+## Current limitation
+
+New listings and follows are saved in the visitor's own browser (localStorage). Nobody else can see them yet. Every read and write goes through `assets/store.js`, so moving HBI onto its own Supabase project only changes that one file. HBI will get its own database and login, separate from the other Hobble apps.
+
+## Next steps
+
+1. Its own Supabase project: `businesses`, `follows` and `users` tables, plus business-owner login
+2. Real profiles for the founding businesses (logos, photos, contact details)
+3. Business dashboard: edit profile, post updates, offers and events
+4. Stripe subscriptions once the billing period and plan inclusions are confirmed
+5. Point `hobblebusinessindex.world` at the Vercel deployment
+6. Later, as separate modules: HBI Work (CV upload, hiring flags, AI matching), and hand-offs to Creator, Creative Side Media and Paperless Society
