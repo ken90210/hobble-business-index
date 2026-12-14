@@ -22,6 +22,21 @@
       .replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "business";
   }
 
+  /* Supabase project shared by the Hobble platform (directory lives in the `hbi` schema).
+     The publishable key is safe to ship: row-level security only allows reading visible listings. */
+  const SUPABASE_URL = "https://swuqjoieffvplsslswwe.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_De3XHVxoOLl1NX3c2v4utw_LDzx4iEY";
+
+  async function rpc(fn, args) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+      method: "POST",
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify(args)
+    });
+    if (!res.ok) throw new Error(`Directory unavailable (${res.status})`);
+    return res.json();
+  }
+
   function all() {
     const local = read(KEYS.listings, []);
     return [...local, ...window.HBI_SEED];
@@ -66,6 +81,16 @@
       list.unshift(listing);
       write(KEYS.listings, list);
       return listing;
+    },
+
+    /* ---- Live directory (Supabase: hbi.listings, read-only, public data) ---- */
+    async searchDirectory({ q = "", place = "", cat = "", limit = 24, offset = 0 } = {}) {
+      const rows = await rpc("hbi_search", { p_q: q, p_place: place, p_cat: cat, p_limit: limit, p_offset: offset });
+      return { rows, total: rows.length ? Number(rows[0].total) : 0 };
+    },
+    async getListing(id) {
+      const rows = await rpc("hbi_listing", { p_id: id });
+      return rows[0] || null;
     },
 
     follows: () => read(KEYS.follows, []),
