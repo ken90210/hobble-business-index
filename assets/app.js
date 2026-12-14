@@ -168,7 +168,7 @@
       </section>` : ""}
       ${showDirectory ? `
       <section class="wrap section" data-directory data-q="${esc(q)}" data-place="${esc(place)}" data-cat="${esc(cat)}">
-        <div class="section-head"><h2>Across London</h2></div>
+        <div class="section-head"><h2>Across the UK</h2></div>
         <p class="muted" aria-live="polite" data-dir-count>Searching…</p>
         <div class="grid" data-dir-grid></div>
         <div class="center"><button class="btn btn-ghost" data-dir-more hidden>Show more</button></div>
@@ -201,12 +201,15 @@
     const more = sec.querySelector("[data-dir-more]");
     const offset = append ? grid.children.length : 0;
     try {
-      const { rows, total } = await S.searchDirectory({ q: sec.dataset.q, place: sec.dataset.place, cat: sec.dataset.cat, offset });
+      let { rows, total } = await S.searchDirectory({ q: sec.dataset.q, place: sec.dataset.place, cat: sec.dataset.cat, offset });
       if (!sec.isConnected) return;
       grid.insertAdjacentHTML("beforeend", rows.map(listingCard).join(""));
-      count.textContent = total
-        ? `${total.toLocaleString("en-GB")} ${total === 1 ? "place" : "places"} found`
-        : "Nothing found. Try another word or a wider area.";
+      count.textContent = total > 2000
+        ? "2,000+ places found. Add an area or postcode to narrow it down."
+        : total
+          ? `${total.toLocaleString("en-GB")} ${total === 1 ? "place" : "places"} found`
+          : "Nothing found. Try another word or a wider area.";
+      if (total > 2000) total = 2000;
       more.hidden = grid.children.length >= total;
       reveal();
     } catch (e) {

@@ -36,7 +36,7 @@ docs/BRIEF.md       the HBI master brief
 
 ## Live directory
 
-Search and the `#/l/<hobble-id>` listing pages read from the shared Hobble Supabase database (`hbi.listings`, 56,038 London food, drink, shop and hotel businesses from Food Standards Agency open data, OGL v3.0). The site calls two read-only functions, `hbi_search` (keyword plus area or postcode) and `hbi_listing` (one business by Hobble ID). The VR world can open the same listing by its Hobble ID. Row-level security means visitors can only read visible listings. The data credit in the footer is required by the licence.
+Search and the `#/l/<hobble-id>` listing pages read from the shared Hobble Supabase database (`hbi.listings`, 377,376 UK food, drink, shop and hotel businesses across England, Scotland, Wales and Northern Ireland from Food Standards Agency open data, OGL v3.0). The site calls two read-only functions, `hbi_search` (keyword plus area or postcode; very broad searches stop at 2,000 matches) and `hbi_listing` (one business by Hobble ID). The VR world can open the same listing by its Hobble ID. Row-level security means visitors can only read visible listings. The data credit in the footer is required by the licence.
 
 ## Current limitation
 
