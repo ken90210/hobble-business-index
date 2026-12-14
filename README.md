@@ -34,6 +34,10 @@ docs/BRIEF.md       the HBI master brief
 
 **Deploy:** import the repo into Vercel. No settings are needed.
 
+## Live directory
+
+Search and the `#/l/<hobble-id>` listing pages read from the shared Hobble Supabase database (`hbi.listings`, 56,038 London food, drink, shop and hotel businesses from Food Standards Agency open data, OGL v3.0). The site calls two read-only functions, `hbi_search` (keyword plus area or postcode) and `hbi_listing` (one business by Hobble ID). The VR world can open the same listing by its Hobble ID. Row-level security means visitors can only read visible listings. The data credit in the footer is required by the licence.
+
 ## Current limitation
 
 New listings and follows are saved in the visitor's own browser (localStorage). Nobody else can see them yet. Every read and write goes through `assets/store.js`, so moving HBI onto its own Supabase project only changes that one file. HBI will get its own database and login, separate from the other Hobble apps.

@@ -215,3 +215,16 @@ p { margin: 0 0 1em; }
   .profile-top { grid-template-columns: 1fr; }
   .logo-lg { width: 76px; height: 76px; font-size: 1.6rem; }
 }
+
+/* ---- live directory ---- */
+.searchbar input.place { flex: 0 1 13rem; border-left: 1px solid var(--line); padding-left: .75rem; }
+.profile-head { display: flex; gap: 1.25rem; align-items: center; margin-bottom: 1.5rem; }
+.profile-head h1 { margin-bottom: .2rem; }
+[data-listing] .card.pad { padding: 1.25rem 1.4rem; margin-bottom: 1.5rem; }
+[data-listing] .promo { margin-bottom: 1.25rem; }
+.data-credit { margin-top: .5rem; }
+@media (max-width: 720px) {
+  .searchbar input.place { flex-basis: 100%; border-left: 0; border-top: 1px solid var(--line); padding: 0 .75rem; }
+  .profile-head { align-items: flex-start; }
+}
+[data-dir-more][hidden] { display: none; }

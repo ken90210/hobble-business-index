@@ -54,13 +54,15 @@
       </article>`;
   }
 
-  function searchBar(q = "", cat = "") {
+  function searchBar(q = "", cat = "", place = "") {
     const opts = S.categories().map((c) =>
       `<option value="${c.id}" ${c.id === cat ? "selected" : ""}>${esc(c.name)}</option>`).join("");
     return `
       <form class="searchbar" data-search role="search">
         <label class="sr" for="q">Search businesses</label>
-        <input id="q" name="q" type="search" placeholder="Try “barber”, “plumber”, “handmade”…" value="${esc(q)}" autocomplete="off" />
+        <input id="q" name="q" type="search" placeholder="Try “pizza”, “takeaway”, “café”…" value="${esc(q)}" autocomplete="off" />
+        <label class="sr" for="place">Area or postcode</label>
+        <input id="place" name="place" class="place" type="search" placeholder="Area or postcode, e.g. SW10" value="${esc(place)}" autocomplete="postal-code" />
         <label class="sr" for="cat">Category</label>
         <select id="cat" name="cat"><option value="">All categories</option>${opts}</select>
         <button class="btn btn-accent" type="submit">Search</button>
@@ -141,26 +143,114 @@
       </section>`;
   }
 
+  const DIRECTORY_CATS = ["", "food", "shops", "leisure"];
+
   function search(params) {
     const q = params.get("q") || "";
     const cat = params.get("cat") || "";
+    const place = params.get("place") || "";
     const hiring = params.get("hiring") === "1";
-    const results = S.search({ q, cat, hiring });
+    const results = place ? [] : S.search({ q, cat, hiring });
     const c = S.category(cat);
+    const showDirectory = !hiring && DIRECTORY_CATS.includes(cat) && (q || place || cat);
     return `
       <section class="page-head">
         <div class="wrap">
           <h1>${c ? `${c.icon} ${esc(c.name)}` : "Explore the index"}</h1>
-          ${searchBar(q, cat)}
+          ${searchBar(q, cat, place)}
           <label class="toggle"><input type="checkbox" data-hiring ${hiring ? "checked" : ""}/> Only show businesses that are hiring</label>
         </div>
       </section>
+      ${results.length ? `
       <section class="wrap section">
-        <p class="muted" aria-live="polite">${results.length} ${results.length === 1 ? "business" : "businesses"}${q ? ` for “${esc(q)}”` : ""}</p>
-        ${results.length
-          ? `<div class="grid">${results.map(card).join("")}</div>`
-          : `<div class="empty"><h3>Nothing here yet</h3><p>Know a business that should be on HBI?</p><a href="#/join" class="btn btn-accent">Add a business</a></div>`}
-      </section>`;
+        <div class="section-head"><h2>HBI members</h2></div>
+        <div class="grid">${results.map(card).join("")}</div>
+      </section>` : ""}
+      ${showDirectory ? `
+      <section class="wrap section" data-directory data-q="${esc(q)}" data-place="${esc(place)}" data-cat="${esc(cat)}">
+        <div class="section-head"><h2>Across London</h2></div>
+        <p class="muted" aria-live="polite" data-dir-count>Searching…</p>
+        <div class="grid" data-dir-grid></div>
+        <div class="center"><button class="btn btn-ghost" data-dir-more hidden>Show more</button></div>
+      </section>` : ""}
+      ${!results.length && !showDirectory ? `
+      <section class="wrap section">
+        <div class="empty"><h3>Search for something</h3><p>Type what you're after and an area or postcode, like “pizza” in “SW10”.</p></div>
+      </section>` : ""}`;
+  }
+
+  function listingCard(l) {
+    return `
+      <article class="card biz-card reveal">
+        <a class="card-link" href="#/l/${esc(l.hobble_id)}" aria-label="View ${esc(l.name)}"></a>
+        <div class="biz-top">
+          ${logo(l)}
+          <div>
+            <h3>${esc(l.name)}</h3>
+            <p class="muted small">${esc(l.subcategory)} · ${esc(l.local_authority)}</p>
+          </div>
+        </div>
+        <p class="biz-tag">${esc(l.address.replace(/,\s*LONDON$/i, ""))}, ${esc(l.postcode || "")}</p>
+        <div class="badges">${l.claimed ? `<span class="badge badge-hire">Verified by owner</span>` : `<span class="badge">Unclaimed</span>`}</div>
+      </article>`;
+  }
+
+  async function loadDirectory(sec, append = false) {
+    const grid = sec.querySelector("[data-dir-grid]");
+    const count = sec.querySelector("[data-dir-count]");
+    const more = sec.querySelector("[data-dir-more]");
+    const offset = append ? grid.children.length : 0;
+    try {
+      const { rows, total } = await S.searchDirectory({ q: sec.dataset.q, place: sec.dataset.place, cat: sec.dataset.cat, offset });
+      if (!sec.isConnected) return;
+      grid.insertAdjacentHTML("beforeend", rows.map(listingCard).join(""));
+      count.textContent = total
+        ? `${total.toLocaleString("en-GB")} ${total === 1 ? "place" : "places"} found`
+        : "Nothing found. Try another word or a wider area.";
+      more.hidden = grid.children.length >= total;
+      reveal();
+    } catch (e) {
+      count.textContent = "The directory couldn't load just now. Please try again.";
+    }
+  }
+
+  function listingPage(id) {
+    setTimeout(async () => {
+      const box = main.querySelector("[data-listing]");
+      if (!box) return;
+      let l = null;
+      try { l = await S.getListing(id); } catch (e) { /* shown below */ }
+      if (!box.isConnected) return;
+      if (!l) { box.innerHTML = `<div class="empty"><h1>Not on the index</h1><p>We couldn't find that business.</p><a class="btn btn-accent" href="#/search">Back to search</a></div>`; return; }
+      document.title = `${l.name}, ${l.postcode || l.local_authority} | Hobble Business Index`;
+      const map = l.lat ? `https://www.openstreetmap.org/?mlat=${l.lat}&mlon=${l.lng}#map=18/${l.lat}/${l.lng}` : "";
+      box.innerHTML = `
+        <div class="profile-head">
+          ${logo(l, "logo-lg")}
+          <div>
+            <p class="eyebrow"><a href="#/search?place=${encodeURIComponent(l.local_authority)}">${esc(l.local_authority)}</a></p>
+            <h1>${esc(l.name)}</h1>
+            <p class="lede">${esc(l.subcategory)}</p>
+          </div>
+        </div>
+        <div class="card pad">
+          <p><b>Address</b><br/>${esc(l.address.replace(/,\s*LONDON$/i, ""))}${l.postcode ? `, ${esc(l.postcode)}` : ""}</p>
+          ${map ? `<p><a class="link-arrow" href="${map}" target="_blank" rel="noopener">See it on the map →</a></p>` : ""}
+          <p class="muted small">Hobble ID ${esc(l.hobble_id)}</p>
+        </div>
+        ${l.claimed ? "" : `
+        <div class="promo reveal">
+          <div>
+            <p class="eyebrow">Is this your business?</p>
+            <h2>Claim it for free</h2>
+            <p>Add your photos, opening hours, menu, website and offers, and choose how you appear in Hobble World.</p>
+          </div>
+          <a class="btn btn-light" href="#/join?claim=${encodeURIComponent(l.hobble_id)}">Claim this listing</a>
+        </div>`}
+        <p class="muted small">Listing based on Food Standards Agency open data (Open Government Licence v3.0), updated ${esc(l.source_extract_date || "")}.</p>`;
+      reveal();
+    });
+    return `<section class="wrap section" data-listing><p class="muted">Loading…</p></section>`;
   }
 
   function profile(slug) {
@@ -311,6 +401,7 @@
     if (!p0) html = home();
     else if (p0 === "search") html = search(params);
     else if (p0 === "b" && p1) html = profile(decodeURIComponent(p1));
+    else if (p0 === "l" && p1) html = listingPage(decodeURIComponent(p1));
     else if (p0 === "join") html = join();
     else if (p0 === "pricing") html = pricing();
     else if (p0 === "work") html = work();
@@ -333,6 +424,7 @@
       e.preventDefault();
       const p = new URLSearchParams();
       const q = sf.q.value.trim(); if (q) p.set("q", q);
+      const place = sf.place.value.trim(); if (place) p.set("place", place);
       if (sf.cat.value) p.set("cat", sf.cat.value);
       const h = main.querySelector("[data-hiring]"); if (h && h.checked) p.set("hiring", "1");
       location.hash = `#/search${p.toString() ? "?" + p : ""}`;
@@ -361,6 +453,12 @@
 
     const jf = main.querySelector("[data-join]");
     if (jf) bindJoin(jf);
+
+    const dir = main.querySelector("[data-directory]");
+    if (dir) {
+      loadDirectory(dir);
+      dir.querySelector("[data-dir-more]").addEventListener("click", () => loadDirectory(dir, true));
+    }
   }
 
   function formData(f) {
