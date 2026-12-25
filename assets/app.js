@@ -74,6 +74,7 @@
     const featured = S.all().slice(0, 6);
     return `
       <section class="hero">
+        <img class="hero-art" src="assets/logo.webp" width="1536" height="582" alt="Business Index" />
         <div class="wrap">
           <p class="eyebrow">The index for independent business</p>
           <h1>Find the businesses <span class="hl">around you</span>.<br/>Get found by the people near you.</h1>
