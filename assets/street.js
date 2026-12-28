@@ -624,7 +624,7 @@ export function createStreet(root, { leave }) {
     cam.fov = Math.max(52, Math.min(86, THREE.MathUtils.radToDeg(2 * Math.atan(0.52 / cam.aspect))));
     cam.updateProjectionMatrix();
   }
-  new ResizeObserver(size).observe(stage);
+  new ResizeObserver(() => { size(); if (active && world && !renderer.xr.isPresenting) renderer.render(scene, cam); }).observe(stage);
   /* Which shop are you at, and have you walked through its door? */
   function where(dt) {
     if (!shops.length || !world) return;
@@ -658,9 +658,9 @@ export function createStreet(root, { leave }) {
     }
     where(dt); if (walkers.length) stroll(dt);
     dome.position.copy(rig.position);
-    renderer.render(scene, cam);
     /* If the device is struggling, soften the picture rather than let it stutter. */
     if (!renderer.xr.isPresenting && beats++ > 30) { slow = slow * 0.95 + dt * 0.05; if (slow > 0.034 && beats > 90 && renderer.getPixelRatio() > 0.8) { renderer.setPixelRatio(Math.max(0.75, renderer.getPixelRatio() * 0.8)); size(); beats = 0; slow = 0; } }
+    renderer.render(scene, cam);
   }
 
   return {
