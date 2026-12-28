@@ -265,8 +265,8 @@ export function createStreet(root, { leave }) {
     for (let k = 0; k < rows; k += 2) { const z = -k * GAP - GAP / 2, n = 15; let old; for (let j = 0; j <= n; j++) { const t = j / n, x = -5.9 + 11.8 * t, y = 5.6 - Math.sin(Math.PI * t) * .85; if (j) { const dx = x - old[0], dy = y - old[1]; put("paint", BOX, M((x + old[0]) / 2, (y + old[1]) / 2, z, Math.hypot(dx, dy), .018, .018, 0, 0, Math.atan2(dy, dx)), "#1a1826"); if (j < n) put("light", BALL, M(x, y - .1, z, .065, .085, .065), "#ffe2a0"); } old = [x, y]; } }
 
     /* the end of the street */
-    const gz = end - 13; [-1, 1].forEach((s) => { box("#17152f", s * 4.35, 2.6, gz, .5, 5.2, .5); box("#ffb020", s * 4.35, 5.25, gz, .66, .14, .66); }); box("#17152f", 0, 4.55, gz, 9, 1.75, .3);
-    const gate = board(more ? ["Next street", "Tap for more businesses"] : ["Hobble Business Index", list.length ? "You've reached the end of the street" : "No shops here yet"], 8.4, 1.5, "#17152f", "#ffcf7a"); gate.position.set(0, 4.55, gz + .16); gate.userData.gate = true; world.add(gate); targets.push(gate);
+    const gz = end - 13; [-1, 1].forEach((s) => { box("#17152f", s * 4.35, 2.6, gz, .5, 5.2, .5); box("#c62828", s * 4.35, 5.25, gz, .66, .14, .66); }); box("#17152f", 0, 4.55, gz, 9, 1.75, .3);
+    const gate = board(more ? ["Next street", "Tap for more businesses"] : ["Hobble Business Index", list.length ? "You've reached the end of the street" : "No shops here yet"], 8.4, 1.5, "#c62828", "#ffffff"); gate.position.set(0, 4.55, gz + .16); gate.userData.gate = true; world.add(gate); targets.push(gate);
     for (let i = 0; i < 12; i++) { const h = 9 + (i * 41 % 17), x = -33 + i * 6; put("paint", BOX, M(x, h / 2, z1 - (i % 3) * 3, 5.2, h, 4), "#4b3f68"); for (let j = 0; j < 5; j++) put("light", QUAD, M(x - 1.7 + j * .85, 3 + (i * 7 + j * 5) % (h - 4), z1 - (i % 3) * 3 + 2.02, .3, .42), "#c98f52"); }
     /* street name plate, London style */
     if (plate) { const p = paint(1024, 300, (x, W, H) => { x.fillStyle = "#fbf9f3"; x.fillRect(0, 0, W, H); x.strokeStyle = "#17152f"; x.lineWidth = 8; x.strokeRect(12, 12, W - 24, H - 24); x.textAlign = "center"; x.textBaseline = "middle"; let s = 120; const t = plate.toUpperCase(); do { x.font = `600 ${s}px "Oswald", sans-serif`; s -= 3; } while (x.measureText(t).width > W - 90); x.fillStyle = "#17152f"; x.fillText(t, W / 2, code ? 118 : 150); if (code) { x.fillStyle = "#c8102e"; x.font = '600 78px "Oswald", sans-serif'; x.fillText(code, W / 2, 226); } });
@@ -458,7 +458,7 @@ export function createStreet(root, { leave }) {
   });
   [0, 1].forEach((n) => {
     const c = renderer.xr.getController(n);
-    c.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -9)]), new THREE.LineBasicMaterial({ color: "#ffb020" })));
+    c.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -9)]), new THREE.LineBasicMaterial({ color: "#c62828" })));
     c.addEventListener("select", () => {
       const ray = new THREE.Raycaster(), m = new THREE.Matrix4().extractRotation(c.matrixWorld);
       ray.ray.origin.setFromMatrixPosition(c.matrixWorld); ray.ray.direction.set(0, 0, -1).applyMatrix4(m); pick(ray);
@@ -467,7 +467,7 @@ export function createStreet(root, { leave }) {
   });
   function showVrCard(b) {
     if (vrCard) world.remove(vrCard);
-    vrCard = board([b.name, [b.kind, b.where].filter(Boolean).join(" · "), b.line], 2.4, 1.2, "#14122b", "#ffffff");
+    vrCard = board([b.name, [b.kind, b.where].filter(Boolean).join(" · "), b.line], 2.4, 1.2, "#171717", "#ffffff");
     const left = !b.side; vrCard.position.set(left ? -1.7 : 1.7, 1.7, to.z); vrCard.rotation.y = to.a; world.add(vrCard);
   }
   function vrMove(dt) {
