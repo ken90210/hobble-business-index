@@ -75,7 +75,7 @@ Approving makes the business public through `hbi_members`. If it claims an exist
 - `assets/data/openstreetmap-kensington-chelsea.json` holds 2,111 businesses the food directory doesn't cover, plus contact details for 671 it does. `assets/places.js` loads and searches it; `assets/store.js` joins it to the live directory. Nothing was added to the database.
 - Licence: ODbL. Keep the credit in the footer and on each listing, keep the list downloadable, and keep it apart from sign-ups.
 - IDs look like `HBI-N123` (from the OpenStreetMap id), so links stay the same when the list is refreshed.
-- Not done yet: linking a sign-up to one of these IDs. The sign-up is saved with the name and address instead.
+- Sign-ups for these are linked through `hbi.businesses.claims_place_id`.
 
 ## Walk-in shops
 

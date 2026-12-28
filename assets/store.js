@@ -144,6 +144,8 @@ inArea: (p) => /kensington|chelsea|notting|earl|holland park|portobello|knightsb
     async fetchMembers() {
       const rows = await rpc("hbi_members", {});
       members = rows.map((m) => ({ ref: m.ref_no, slug: `${slugify(m.name)}-${m.ref_no}`, name: m.name, category: m.category, type: (window.HBIStore.category(m.category) || {}).name || "", area: m.area, tagline: m.tagline || "", about: m.about || "", services: m.services || [], website: m.website || "", phone: m.phone || "", socials: m.socials || "", tap: m.tap || "", hiring: m.hiring, claims: m.claims || "" }));
+      const P = window.HBIPlaces, own = members.filter((m) => P.isPlace(m.claims));
+      if (own.length) await P.load().then(() => own.forEach((m) => { const p = P.get(m.claims); if (p) p.claimed = true; })).catch(() => {});
       return members.length;
     },
     /* ---- 3D shops: what an owner has added (photos, prices, a welcome video) ---- */

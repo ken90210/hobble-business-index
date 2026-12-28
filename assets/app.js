@@ -633,7 +633,7 @@
       website: f.website.value.trim(),
       socials: f.socials.value.trim(),
       tap: f.tap.value.trim().replace(/^.*\//, "").toLowerCase(),
-      claims: /^HBI-\d+$/.test(f.dataset.claim || "") ? f.dataset.claim : "", declared: f.declared.checked,
+      claims: f.dataset.claim || "", declared: f.declared.checked,
       hiring: f.hiring.checked,
       type: (S.category(f.category.value) || {}).name || ""
     };
