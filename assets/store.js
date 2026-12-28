@@ -138,8 +138,9 @@
       const find = (a, b) => rpc("hbi_find", { p_q: a, p_place: b, p_cat: cat, p_limit: limit, p_offset: offset });
       const rows = await find(q, place), total = rows.length ? Number(rows[0].total) : 0, words = q.trim().split(/\s+/);
       let better = null;
-      /* "pizza camden": if hardly anything matches, try the last word or two as the place. */
-      if (guess && !place && !offset && total < 3 && words.length > 1) {
+      /* "pizza camden": see whether the last word or two is really a place, and use whichever reading finds more. */
+      const topic = rows.length ? rows[0].understood : "";
+      if (guess && !place && !offset && (total < 3 || topic) && words.length > 1) {
         for (const n of [2, 1]) {
           if (words.length <= n || better) continue;
           const a = words.slice(0, -n).join(" "), b = words.slice(-n).join(" "), r = await find(a, b);
