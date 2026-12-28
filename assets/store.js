@@ -37,6 +37,8 @@
     return res.json();
   }
 
+  const trials = new Map(); let ready = null; /* photos tried out on this device only, never uploaded */
+  const mediaUrl = (r) => `${SUPABASE_URL}/storage/v1/object/public/hbi-shop-${r.kind === "video" ? "video" : "photos"}/${r.path}`;
   let members = []; /* approved sign-ups, from the shared database */
   function all() {
     const local = read(KEYS.listings, []);
@@ -125,10 +127,35 @@
       if (!res.ok) throw new Error(body && body.code === "P0001" ? body.message : "Something went wrong on our side. Please try again in a minute.");
       return body;
     },
-    async loadMembers() {
+    loadMembers() { return (ready = window.HBIStore.fetchMembers()); },
+    async fetchMembers() {
       const rows = await rpc("hbi_members", {});
-      members = rows.map((m) => ({ slug: `${slugify(m.name)}-${m.ref_no}`, name: m.name, category: m.category, type: (window.HBIStore.category(m.category) || {}).name || "", area: m.area, tagline: m.tagline || "", about: m.about || "", services: m.services || [], website: m.website || "", phone: m.phone || "", socials: m.socials || "", tap: m.tap || "", hiring: m.hiring, claims: m.claims || "" }));
+      members = rows.map((m) => ({ ref: m.ref_no, slug: `${slugify(m.name)}-${m.ref_no}`, name: m.name, category: m.category, type: (window.HBIStore.category(m.category) || {}).name || "", area: m.area, tagline: m.tagline || "", about: m.about || "", services: m.services || [], website: m.website || "", phone: m.phone || "", socials: m.socials || "", tap: m.tap || "", hiring: m.hiring, claims: m.claims || "" }));
       return members.length;
+    },
+    /* ---- 3D shops: what an owner has added (photos, prices, a welcome video) ---- */
+    trial: (id) => trials.get(id) || null,
+    setTrial: (id, data) => { trials.set(id, data); },
+    async shopInfo(id) {
+      if (ready) await ready.catch(() => {});
+      const m = members.find((x) => x.claims === id || x.slug === id) || window.HBI_SEED.find((x) => x.slug === id), out = { website: "", phone: "", stock: [], video: "" };
+      if (m) { out.phone = m.phone || ""; const w = String(m.website || ""); out.website = /^https?:\/\//i.test(w) ? w : ""; }
+      const t = trials.get(id);
+      if (t) return { ...out, stock: t.stock, video: t.video, mine: true };
+      if (m && m.ref) for (const r of await rpc("hbi_shop_media", { p_refs: [m.ref] })) { if (r.kind === "video") out.video = mediaUrl(r); else out.stock.push({ src: mediaUrl(r), title: r.title || "", price: r.price || "" }); }
+      return out;
+    },
+    mediaUrl: (r) => mediaUrl(r),
+    /* The owner's private link opens these. The key is checked by the hbi-shop service, never here. */
+    async myShop(key, action, data = {}) {
+      let res; try { res = await fetch(`${SUPABASE_URL}/functions/v1/hbi-shop`, { method: "POST", headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ ...data, key, action }) }); }
+      catch (e) { throw new Error("We couldn't reach HBI. Check your connection and try again."); }
+      const b = await res.json().catch(() => null); if (!res.ok) throw new Error((b && b.error) || "Something went wrong. Please try again."); return b;
+    },
+    async sendMedia(key, kind, blob, extra = {}) {
+      const type = blob.type.split(";")[0], u = await window.HBIStore.myShop(key, "upload", { kind, type });
+      const r = await fetch(u.url, { method: "PUT", headers: { "Content-Type": type }, body: blob }); if (!r.ok) throw new Error("The upload didn't finish. Please try again.");
+      return window.HBIStore.myShop(key, "add", { ...extra, kind, path: u.path });
     },
     claimOf: (id) => members.find((m) => m.claims === id),
 

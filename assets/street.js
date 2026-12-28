@@ -1,6 +1,7 @@
 /* HBI in 3D: the current search shown as a street of shopfronts.
    Reads the same data (HBIStore) and the same address-bar search as the text page. */
 import * as THREE from "./vendor/three.module.min.js";
+import { buildRoom, ROOM } from "./interior.js";
 
 const S = window.HBIStore;
 const PER_STREET = 20, GAP = 6.05, EYE = 1.72, FRONT = 6.1, DIRECTORY_CATS = ["", "food", "shops", "leisure"];
@@ -45,10 +46,11 @@ async function realStreet(l) {
 
 /* Collects lots of small shapes into one mesh per material, so the whole street needs very few draw calls. */
 class Kit {
-  constructor() { this.b = {}; }
+  constructor() { this.b = {}; this.marks = {}; this.mark = null; }
   add(mat, geo, m, color = "#ffffff", uv) {
     const k = this.b[mat] || (this.b[mat] = { p: [], n: [], u: [], c: [] }), g = geo.index ? geo.toNonIndexed() : geo.clone(), c = new THREE.Color(color);
     g.applyMatrix4(m); const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
+    if (this.mark !== null) (this.marks[this.mark] || (this.marks[this.mark] = [])).push([mat, k.p.length, P.count * 3]);
     for (let i = 0; i < P.count; i++) {
       k.p.push(P.getX(i), P.getY(i), P.getZ(i)); k.n.push(N.getX(i), N.getY(i), N.getZ(i)); k.c.push(c.r, c.g, c.b);
       const a = U ? U.getX(i) : 0, v = U ? U.getY(i) : 0; uv ? k.u.push(uv[0] + a * uv[2], uv[1] + v * uv[3]) : k.u.push(a, v);
@@ -62,7 +64,15 @@ class Kit {
       g.setAttribute("uv", new THREE.Float32BufferAttribute(k.u, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(k.c, 3));
       const o = new THREE.Mesh(g, m); o.castShadow = /^(paint|brick)$/.test(name); o.receiveShadow = /^(paint|brick|pave|road)$/.test(name);
       if (/glass|glow/.test(name)) o.renderOrder = name === "glow" ? 1 : 2;
-      group.add(o);
+      group.add(o); k.mesh = o;
+    }
+  }
+  /* Tuck away (or bring back) the simple painted interior and door of one shop, while the real room is there instead. */
+  hide(mark, on) {
+    for (const r of this.marks[mark] || []) {
+      const k = this.b[r[0]]; if (!k.mesh) continue; const a = k.mesh.geometry.attributes.position;
+      if (on) a.array.fill(0, r[1], r[1] + r[2]); else for (let i = r[1]; i < r[1] + r[2]; i++) a.array[i] = k.p[i];
+      a.needsUpdate = true;
     }
   }
 }
@@ -142,12 +152,14 @@ export function createStreet(root, { leave }) {
 
   let world = null, shops = [], targets = [], current = -1, active = false, token = 0, offset = 0, more = false, end = 0;
   let walking = 0, turning = 0, last = 0, vrCard = null, walkers = [], signMap = null, slow = 0, beats = 0, focusId = "";
+  let bySide = [[], []], streetKit = null, room = null, live = -1, inside = false, liveInfo = {}, near = -1, speed = 0, tapped = 0, rate = 9, queue = [], bob = 0, roomToken = 0, arriving = false;
   const pos = { x: 0, y: EYE, z: 8, a: 0, p: 0 }, to = { ...pos };
   const calm = () => calmQuery.matches;
 
   /* ---------- building the street ---------- */
   const shared = (m) => Object.values(kitMats).includes(m);
   function clear() {
+    dropRoom(true);
     if (!world) return;
     scene.remove(world);
     world.traverse((o) => { if (o.geometry && ![BOX, BALL, CYL].includes(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material && !shared(o.material)) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
@@ -155,7 +167,7 @@ export function createStreet(root, { leave }) {
   }
   const M = (x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, "YXZ")), new THREE.Vector3(sx, sy, sz));
 
-  function shop(kit, b, at, base) {
+  function shop(kit, b, at, base, index) {
     const L = b.look, H = 4.15 + L.floors * 2.95, put = (mat, geo, m, c, uv) => kit.add(mat, geo, m.premultiply(base), c, uv);
     const box = (c, x, y, z, w, h, d, mat = "paint", rx = 0) => put(mat, BOX, M(x, y, z, w, h, d, rx), c);
     const pale = "#efe6d4", stone = "#cfc4b0";
@@ -173,15 +185,19 @@ export function createStreet(root, { leave }) {
     }
     /* shop */
     const s = L.flip ? -1 : 1, dx = s * 2, wx = -s * .72, ww = 3.95;
+    kit.mark = index;
     put("in-" + L.kind, QUAD, M(0, 1.7, -2.5, 5.7, 3.3), "#ffffff"); put("in-" + L.kind, QUAD, M(-2.85, 1.7, -1.35, 2.5, 3.3, 1, 0, Math.PI / 2), "#b59f8a", [0, 0, .12, 1]); put("in-" + L.kind, QUAD, M(2.85, 1.7, -1.35, 2.5, 3.3, 1, 0, -Math.PI / 2), "#b59f8a", [.88, 0, .12, 1]);
     put("light", QUAD, M(0, 3.3, -1.3, 5.7, 2.6, 1, Math.PI / 2), "#a9835a"); put("light", QUAD, M(0, .04, -1.3, 5.7, 2.6, 1, -Math.PI / 2), "#6b4a31");
     [-1.4, 0, 1.4].forEach((x) => { put("light", CONE, M(x, 2.72, -1.2, .19, .2, .19), "#241d1c"); put("light", BALL, M(x, 2.62, -1.2, .09, .09, .09), "#fff1c4"); });
+    kit.mark = null;
     [-2.86, 2.86].forEach((x) => { box(L.fascia, x, 1.62, .06, .32, 3.24, .3); box(L.fascia, x, .16, .08, .4, .32, .38); box(L.fascia, x, 3.42, .14, .38, .5, .42); });
     box(L.fascia, wx, .31, .02, ww, .62, .16); box(L.fascia, wx, .31, .11, ww - .5, .36, .04); box(L.ink, wx, .65, .06, ww + .06, .06, .26);
     for (let i = 0; i <= 3; i++) box(L.fascia, wx - ww / 2 + ww * i / 3, 1.9, .02, .075, 2.5, .1); box(L.fascia, wx, 2.62, .02, ww, .07, .1); box(L.fascia, 0, 3.2, 0, 5.8, .14, .16);
     put("glass", QUAD, M(wx, 1.92, .03, ww, 2.48), "#ffffff");
     box(L.fascia, dx - .66 * s - s * .02, 1.6, -.2, .09, 3.2, .5); box(L.fascia, dx, 2.66, -.4, 1.25, .1, .1);
+    kit.mark = index;
     [[-.55, 1.3, .18, 2.6], [.55, 1.3, .18, 2.6], [0, .36, .95, .72], [0, 2.5, .95, .2]].forEach(([a, y, w, h]) => box(L.fascia, dx + a, y, -.42, w, h, .07)); box(L.ink, dx - s * .5, 1.2, -.35, .045, .5, .05); put("glass", QUAD, M(dx, 1.6, -.37, .95, 1.8), "#ffffff");
+    kit.mark = null;
     box(stone, dx, .05, -.1, 1.3, .1, .6);
     box(L.fascia, 0, 3.68, .1, 6, .74, .22); put("sign", QUAD, M(0, 3.68, .215, 5.62, .68), "#ffffff", at.sign); box(L.fascia, 0, 4.1, .22, 6.06, .1, .5); box(pale, 0, 4.17, .2, 6.1, .06, .56);
     [-1.9, 0, 1.9].forEach((x) => { box("#1d1a18", x, 4.28, .35, .03, .22, .03); box("#1d1a18", x, 4.38, .5, .03, .03, .34); put("paint", CONE, M(x, 4.3, .68, .13, .13, .13, .5), "#1d1a18"); put("light", BALL, M(x, 4.25, .66, .055, .055, .055), "#fff0bf"); put("glow", QUAD, M(x, 3.72, .235, 2.1, 1.15), "#7a5a2c"); });
@@ -215,9 +231,9 @@ export function createStreet(root, { leave }) {
   }
 
   function build(list, plate, code) {
-    clear(); world = new THREE.Group(); scene.add(world); targets = [];
+    clear(); world = new THREE.Group(); scene.add(world); targets = []; bySide = [[], []];
     list.forEach((b, i) => { b.look = b.look || F.look(b); if (b.side === undefined) { b.side = i % 2; b.slot = Math.floor(i / 2); } });
-    const rows = Math.max(1, ...list.map((b) => b.slot + 1)), kit = new Kit(), at = signs(list), I = new THREE.Matrix4();
+    const rows = Math.max(1, ...list.map((b) => b.slot + 1)), kit = streetKit = new Kit(), at = signs(list), I = new THREE.Matrix4();
     signMap = new THREE.MeshBasicMaterial({ map: at.map, vertexColors: true });
     end = -(rows - 1) * GAP; const z0 = 24, z1 = end - 60, len = z0 - z1, mid = (z0 + z1) / 2, put = (mat, g, m, c, uv) => kit.add(mat, g, m, c, uv);
     const box = (c, x, y, z, w, h, d, mat = "paint", ry = 0) => put(mat, BOX, M(x, y, z, w, h, d, 0, ry), c);
@@ -234,7 +250,7 @@ export function createStreet(root, { leave }) {
 
     list.forEach((b, i) => {
       const left = b.side === 0, z = -b.slot * GAP, base = M(left ? -FRONT : FRONT, .17, z, 1, 1, 1, 0, left ? Math.PI / 2 : -Math.PI / 2);
-      shop(kit, b, at.at[i], base);
+      shop(kit, b, at.at[i], base, i); bySide[b.side][b.slot] = i;
       const hit = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial()); hit.visible = false; hit.position.set((left ? -1 : 1) * (FRONT + 1), 4.5, z); hit.scale.set(2.4, 9, 6); hit.userData.i = i; world.add(hit); targets.push(hit);
     });
     /* terraces carry on beyond the shops, so the street never just stops */
@@ -283,7 +299,7 @@ export function createStreet(root, { leave }) {
   async function load(next = false) {
     const my = ++token, p = params(), id = streetId();
     if (!id) { form.q.value = p.q; form.place.value = p.place; }
-    closePanel(); info.textContent = "Setting out the street…"; root.classList.add("is-loading");
+    leftShop(); near = -1; $("[data-door]").hidden = true; closePanel(); info.textContent = "Setting out the street…"; root.classList.add("is-loading");
     if (!next) offset = 0;
     let list = [], total = 0, failed = false, real = false; more = false;
     if (id) {
@@ -318,21 +334,64 @@ export function createStreet(root, { leave }) {
       : !id && !p.q && !p.place && !p.cat && !p.hiring ? `${shops.length} businesses from around the borough`
       : `${shops.length} ${shops.length === 1 ? "business" : "businesses"} on this street${total > shops.length ? ` · ${total >= 2000 ? "2,000+" : total.toLocaleString("en-GB")} found` : ""}`;
     const want = focusId || id, i = want ? shops.findIndex((b) => b.id === want) : -1; focusId = "";
-    if (i >= 0) { const z = -shops[i].slot * GAP; Object.assign(pos, { x: 0, y: EYE, z: z + 7, a: 0, p: 0 }); Object.assign(to, pos); visit(i); return; }
-    Object.assign(pos, { x: 0, y: calm() ? EYE : 7.5, z: calm() ? 8 : 19, a: 0, p: calm() ? 0 : -0.2 });
-    glide({ x: 0, y: EYE, z: 8, a: 0, p: 0 });
+    if (i >= 0) { const z = -shops[i].slot * GAP; Object.assign(pos, { x: 0, y: EYE, z: z + 7, a: 0, p: 0 }); Object.assign(to, pos); if (id && /[?&]in=1/.test(location.hash)) { Object.assign(pos, spot(i, doorX(i), 3.4)); Object.assign(to, pos); current = -1; stepIn(i); } else visit(i); return; }
+    speed = 0; queue = []; Object.assign(pos, { x: 0, y: calm() ? EYE : 7.5, z: calm() ? 8 : 19, a: 0, p: calm() ? 0 : -0.2 });
+    glide({ x: 0, y: EYE, z: 5, a: 0, p: 0 });
   }
 
   /* ---------- moving ---------- */
-  function glide(t) {
+  const turnTo = (a) => pos.a + Math.atan2(Math.sin(a - pos.a), Math.cos(a - pos.a)); /* always the short way round */
+  function glide(t, ...then) {
+    arriving = false; queue = then; rate = 3.4; speed = tapped = 0;
+    if (t.a !== undefined) t.a = turnTo(t.a);
     Object.assign(to, t);
-    if (!calm() || renderer.xr.isPresenting) { if (renderer.xr.isPresenting) Object.assign(pos, to); return; }
+    if (renderer.xr.isPresenting) { const l = then.length ? then[then.length - 1] : t; Object.assign(to, l); Object.assign(pos, to); queue = []; return; }
+    if (!calm()) return;
     canvas.classList.add("fade");
-    setTimeout(() => { Object.assign(pos, to); canvas.classList.remove("fade"); }, 260);
+    setTimeout(() => { if (queue.length) Object.assign(to, queue[queue.length - 1]); queue = []; Object.assign(pos, to); canvas.classList.remove("fade"); }, 260);
   }
-  const clampZ = (z) => Math.max(end + 1, Math.min(8, z));
-  function step(dir) { closePanel(); glide({ x: 0, y: EYE, z: clampZ(to.z - dir * 3.3), a: 0, p: 0 }); }
+  /* A place inside or in front of a shop, as a place on the street. x is across the shopfront, z is out towards the road. */
+  function spot(i, x, z, turn = 0) {
+    const l = !shops[i].side, zz = -shops[i].slot * GAP;
+    return { x: l ? -FRONT + z : FRONT - z, y: EYE, z: l ? zz - x : zz + x, a: (l ? 1 : -1) * Math.PI / 2 + turn, p: 0 };
+  }
+  function local(i, x, z) { const l = !shops[i].side, zz = -shops[i].slot * GAP; return l ? [zz - z, x + FRONT] : [z - zz, FRONT - x]; }
+  const doorX = (i) => (shops[i].look.flip ? -1 : 1) * ROOM.door;
+  const shopAt = (x, z) => { const q = Math.round(-z / GAP); return bySide[x < 0 ? 0 : 1][q] ?? -1; };
+  const PAVE = FRONT - 0.75, clampZ = (z) => Math.max(end - 9, Math.min(12, z));
+
+  /* Can you stand here? Shops are solid, except through their doors. */
+  function free(x, z) {
+    if (Math.abs(x) <= PAVE) return z <= 12 && z >= end - 9;
+    const i = shopAt(x, z); if (i < 0) return false;
+    const [lx, lz] = local(i, x, z);
+    if (lz > ROOM.front - 0.3) return Math.abs(lx - doorX(i)) < 0.36;
+    if (i !== live || !room) return false;
+    return Math.abs(lx) < ROOM.w - 0.1 && lz > ROOM.back + 0.55 && !room.solid.some((r) => lx > r[0] && lx < r[1] && lz > r[2] && lz < r[3]);
+  }
+  /* Walk the way you are facing. Head-on into a wall you stop, at an angle you slide along it, and near a door you're guided through it. */
+  function travel(d, yaw = pos.a) {
+    let left = Math.abs(d); const g = Math.sign(d), dx = -Math.sin(yaw) * g, dz = -Math.cos(yaw) * g;
+    while (left > 0) {
+      const q = Math.min(0.08, left); left -= q;
+      const nx = pos.x + dx * q, nz = pos.z + dz * q;
+      if (free(nx, nz)) { pos.x = nx; pos.z = nz; continue; }
+      const i = Math.abs(pos.x) > PAVE - 0.5 ? shopAt(pos.x, pos.z) : -1;
+      if (i >= 0) {
+        const [lx, lz] = local(i, pos.x, pos.z), off = doorX(i) - lx, into = lz > -0.5 ? Math.abs(dx) > 0.6 && dx * pos.x > 0 : Math.abs(dx) > 0.6 && dx * pos.x < 0;
+        if (into && Math.abs(off) > 0.05 && Math.abs(off) < 1.05) { const m = Math.sign(off) * Math.min(q, Math.abs(off)) * (shops[i].side ? 1 : -1); if (free(pos.x, pos.z + m)) { pos.z += m; continue; } }
+      }
+      if (Math.abs(dz) > 0.45 && free(pos.x, nz)) pos.z = nz; else if (Math.abs(dx) > 0.45 && free(nx, pos.z)) pos.x = nx; else { speed = 0; tapped = 0; break; }
+    }
+    to.x = pos.x; to.z = pos.z;
+  }
+  function step(dir) {
+    closePanel(); queue = [];
+    if (!calm()) { tapped = dir * 1.5; rate = 9; return; }
+    canvas.classList.add("fade"); setTimeout(() => { travel(dir * 1.5); pos.p = to.p = 0; canvas.classList.remove("fade"); }, 220);
+  }
   function nearest() {
+    if (near >= 0) return near;
     let best = -1, d = 1e9;
     shops.forEach((b, i) => {
       const side = b.side ? -1 : 1, dz = pos.z + b.slot * GAP;
@@ -344,10 +403,80 @@ export function createStreet(root, { leave }) {
   function visit(i) {
     if (!shops[i]) return;
     current = i; walking = 0;
-    const left = !shops[i].side;
-    glide({ x: left ? 1.3 : -1.3, y: EYE, z: -shops[i].slot * GAP, a: left ? Math.PI / 2 : -Math.PI / 2, p: cam.aspect < 0.8 ? -0.12 : 0.08 });
-    openPanel(shops[i]);
+    const t = { ...spot(i, 0, 4.8 + (shops[i].side ? 0 : 2.6)), p: cam.aspect < 0.8 ? -0.12 : 0.08 }; t.x = shops[i].side ? -1.3 : 1.3;
+    if (inside) { const o = live, out = [{ ...spot(o, doorX(o), -1.1), a: t.a + (shops[i].side === shops[o].side ? Math.PI : 0) }, { ...spot(o, doorX(o), 1.2), a: t.a }]; glide(out[0], out[1], t); } else glide(t);
+    makeRoom(i); openPanel(shops[i]);
   }
+
+  /* ---------- inside a shop ---------- */
+  function dropRoom(quiet) {
+    roomToken++;
+    if (room) { world.remove(room.group); room.dispose(); if (!quiet) streetKit.hide(live, false); }
+    room = null; live = -1; liveInfo = {};
+  }
+  async function makeRoom(i) {
+    if (i === live || !shops[i]) return;
+    dropRoom(); live = i; const b = shops[i], my = roomToken;
+    setRoom(b, i, {});
+    const got = await S.shopInfo(b.id).catch(() => ({}));
+    if (my !== roomToken) return;
+    liveInfo = got;
+    if ((got.stock && got.stock.length) || got.video) { world.remove(room.group); room.dispose(); setRoom(b, i, got); if (inside) arrive(); }
+    if (inside) fillBar();
+  }
+  function setRoom(b, i, got) {
+    room = buildRoom(b, got); const left = !b.side;
+    room.group.position.set(left ? -FRONT : FRONT, 0.17, -b.slot * GAP); room.group.rotation.y = left ? Math.PI / 2 : -Math.PI / 2;
+    streetKit.hide(i, true); world.add(room.group);
+  }
+  function stepIn(i = current >= 0 ? current : near) {
+    if (!shops[i]) return;
+    const go = () => { closePanel(); makeRoom(i); const d = doorX(i); glide(spot(i, d, 1.15), spot(i, d, -1.0), { ...spot(i, d * 0.72, -1.75), p: cam.aspect < 0.8 ? -0.1 : 0 }); arriving = true; };
+    if (inside && live !== i) { leftShop(); } go(); canvas.focus({ preventScroll: true });
+  }
+  function lookIn(i = current >= 0 ? current : near) {
+    if (!shops[i]) return; closePanel(); makeRoom(i);
+    glide({ ...spot(i, (shops[i].look.flip ? 1 : -1) * 0.72, 1.0), p: -0.08 });
+  }
+  function stepOut() { if (inside) visit(live); }
+  const bar = $("[data-shop]"), sheet = $("[data-sheet]");
+  function arrive() {
+    root.classList.add("in-shop"); bar.hidden = false; $("[data-door]").hidden = true; fillBar();
+    canvas.setAttribute("aria-label", `Inside ${shops[live].name}. Up and down arrows walk, left and right look around, Enter opens the shop menu, Escape goes back outside.`);
+    if (room.video && !calm()) play(false);
+  }
+  function leftShop() {
+    if (!inside) return; inside = false; if (room && room.video) room.video.pause();
+    root.classList.remove("in-shop"); bar.hidden = true; if (sheet.open) sheet.close();
+  }
+  async function play(toggle) {
+    const v = room && room.video; if (!v) return;
+    if (toggle && !v.paused && !v.muted) { v.pause(); return label(); }
+    v.muted = false; if (v.ended) v.currentTime = 0;
+    try { await v.play(); } catch (e) { v.muted = true; try { await v.play(); } catch (x) { /* needs a tap first */ } }
+    label();
+  }
+  function label() { const v = room && room.video, b = $("[data-s-play]"); b.hidden = !v; if (v) b.textContent = v.paused ? "Play welcome" : v.muted ? "Turn sound on" : "Pause welcome"; }
+  function fillBar() {
+    const b = shops[live], g = liveInfo, tel = String(g.phone || "").replace(/[^\d+]/g, ""), n = (g.stock || []).length;
+    $("[data-s-name]").textContent = b.name; $("[data-s-kind]").textContent = b.kind || "";
+    const link = (k, href) => { const a = $(`[data-s-${k}]`); a.hidden = !href; if (href) a.href = href; };
+    link("call", tel && `tel:${tel}`); link("web", g.website); link("map", b.postcode ? S.mapsUrl(b) : "");
+    $("[data-s-products]").hidden = !n; $("[data-s-products]").textContent = `Products (${n})`;
+    const page = $("[data-s-page]"); page.href = b.href; page.classList.toggle("btn-accent", !g.website && !tel); page.classList.toggle("btn-ghost", !!(g.website || tel));
+    const own = $("[data-s-own]"); own.hidden = !!b.badge && !g.mine; own.href = `#/my-shop/${encodeURIComponent(b.id)}`; own.textContent = g.mine ? "Change photos and video" : "Is this your shop? Try your own photos";
+    if (room.video && !room.video.wired) { room.video.wired = true; ["play", "pause", "ended", "volumechange"].forEach((e) => room && room.video.addEventListener(e, label)); }
+    label();
+  }
+  let item = 0;
+  function showItem(i) {
+    const st = liveInfo.stock || []; if (!st.length) return;
+    item = (i + st.length) % st.length; const p = st[item];
+    $("[data-i-img]").src = p.src; $("[data-i-img]").alt = p.title || "Product photo"; $("[data-i-name]").textContent = p.title || ""; $("[data-i-price]").textContent = p.price || ""; $("[data-i-count]").textContent = `${item + 1} of ${st.length}`;
+    if (renderer.xr.isPresenting) return;
+    if (!sheet.open) sheet.showModal();
+  }
+
   function openPanel(b) {
     $("[data-p-name]").textContent = b.name;
     $("[data-p-kind]").textContent = [b.kind, b.where].filter(Boolean).join(" · ");
@@ -365,35 +494,39 @@ export function createStreet(root, { leave }) {
     panel.hidden = true; root.classList.remove("has-panel"); current = -1;
     if (active) canvas.focus({ preventScroll: true });
   }
-  function goInside() {
-    const b = shops[current]; if (!b) return;
-    const left = !b.side, s = b.look.flip ? -1 : 1;
-    window.HBIReturn = { hash: location.hash || "#/", id: b.id };
-    glide({ x: left ? -4.9 : 4.9, y: EYE, z: -b.slot * GAP - (left ? 1 : -1) * 2 * s, a: left ? Math.PI / 2 : -Math.PI / 2, p: 0 });
-    root.classList.add("entering");
-    setTimeout(() => { location.hash = b.href; setTimeout(() => root.classList.remove("entering"), 60); }, calm() ? 320 : 900);
-  }
   function pick(ray) {
-    const hit = ray.intersectObjects(targets)[0]; if (!hit) return;
-    if (hit.object.userData.gate) { if (more) load(true); } else visit(hit.object.userData.i);
+    const hit = ray.intersectObjects(inside && room ? room.targets : targets)[0]; if (!hit) return;
+    const d = hit.object.userData;
+    if (d.play) return play(true);
+    if (d.item !== undefined) return showItem(d.item);
+    if (d.gate) { if (more) load(true); } else if (d.i !== undefined) visit(d.i);
   }
 
   /* ---------- controls ---------- */
   root.querySelectorAll("[data-walk]").forEach((b) => {
     const d = Number(b.dataset.walk); let held = 0;
-    b.addEventListener("pointerdown", (e) => { if (e.button) return; held = performance.now(); if (!calm()) { closePanel(); walking = d; } });
-    const stop = () => { if (!held) return; if (!calm() && performance.now() - held < 220) step(d); held = 0; walking = 0; };
+    b.addEventListener("pointerdown", (e) => { if (e.button) return; held = performance.now(); if (!calm()) { closePanel(); queue = []; walking = d; } });
+    const stop = () => { if (!held) return; if (!calm() && performance.now() - held < 180) step(d); held = 0; walking = 0; };
     ["pointerup", "pointerleave", "pointercancel"].forEach((n) => b.addEventListener(n, stop));
     b.addEventListener("click", (e) => { if (calm() || e.detail === 0) step(d); });
     b.addEventListener("contextmenu", (e) => e.preventDefault());
   });
   $("[data-next]").addEventListener("click", () => {
+    if (inside) return stepOut();
     if (!shops.length) return;
     if (current === shops.length - 1 && more) return load(true);
     visit(current < 0 ? nearest() : (current + 1) % shops.length);
   });
   $("[data-close]").addEventListener("click", closePanel);
-  $("[data-inside]").addEventListener("click", goInside);
+  $("[data-inside]").addEventListener("click", () => stepIn());
+  $("[data-look]").addEventListener("click", () => lookIn());
+  $("[data-door]").addEventListener("click", () => stepIn(near));
+  $("[data-s-out]").addEventListener("click", stepOut);
+  $("[data-s-play]").addEventListener("click", () => play(true));
+  $("[data-s-products]").addEventListener("click", () => showItem(0));
+  $("[data-i-prev]").addEventListener("click", () => showItem(item - 1)); $("[data-i-next]").addEventListener("click", () => showItem(item + 1)); $("[data-i-close]").addEventListener("click", () => sheet.close());
+  sheet.addEventListener("click", (e) => { if (e.target === sheet) sheet.close(); });
+  bar.addEventListener("click", (e) => { if (e.target.closest("[data-s-page], [data-s-own]")) window.HBIReturn = { hash: location.hash || "#/", id: shops[live].id }; });
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const p = new URLSearchParams(), old = params(), { q, place } = S.understand(form.q.value, form.place.value);
@@ -404,12 +537,12 @@ export function createStreet(root, { leave }) {
   });
 
   let drag = null;
-  canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, a: to.a, z: to.z, m: 0 }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, a: to.a, p: to.p, m: 0 }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener("pointermove", (e) => {
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m = Math.max(drag.m, Math.hypot(dx, dy));
     if (drag.m < 9) return;
-    closePanel(); to.a = drag.a + dx * 0.005; if (calm()) pos.a = to.a;
+    arriving = false; closePanel(); if (queue.length || rate < 9) { queue = []; to.x = pos.x; to.z = pos.z; to.y = EYE; drag.a = pos.a - dx * 0.005; rate = 9; } to.a = drag.a + dx * 0.005; to.p = Math.max(-0.6, Math.min(0.6, drag.p + dy * 0.003)); if (calm()) { pos.a = to.a; pos.p = to.p; }
   });
   canvas.addEventListener("pointerup", (e) => {
     if (drag && drag.m < 9) {
@@ -420,26 +553,28 @@ export function createStreet(root, { leave }) {
     drag = null;
   });
   canvas.addEventListener("pointercancel", () => { drag = null; });
-  canvas.addEventListener("wheel", (e) => { e.preventDefault(); if (!calm()) { closePanel(); Object.assign(to, { x: 0, p: 0, z: clampZ(to.z + e.deltaY * 0.01) }); } }, { passive: false });
+  canvas.addEventListener("wheel", (e) => { e.preventDefault(); if (!calm()) { closePanel(); queue = []; rate = 9; tapped = Math.max(-3, Math.min(3, tapped - e.deltaY * 0.01)); } }, { passive: false });
 
   /* Keyboard and TV remote. */
-  const buttons = () => [...panel.querySelectorAll(".btn:not([hidden]), .panel-x")];
+  const buttons = () => [...(inside ? bar : panel).querySelectorAll(".btn:not([hidden]), .panel-x, .shop-own:not([hidden])")];
   function onKey(e) {
     if (!active || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (sheet.open) { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { showItem(item + (e.key === "ArrowRight" ? 1 : -1)); e.preventDefault(); } return; }
     const el = document.activeElement, k = e.key;
     if (k === "Escape" && !panel.hidden) { closePanel(); e.preventDefault(); return; }
+    if (k === "Escape" && inside) { if (bar.contains(el)) canvas.focus(); else stepOut(); e.preventDefault(); return; }
     if (form.contains(el)) { if (k === "ArrowDown") { canvas.focus(); e.preventDefault(); } return; }
-    if (panel.contains(el)) {
+    if (panel.contains(el) || bar.contains(el)) {
       const bs = buttons(), i = bs.indexOf(el);
       if (k === "ArrowRight" || k === "ArrowLeft") { bs[(i + (k === "ArrowRight" ? 1 : bs.length - 1)) % bs.length].focus(); e.preventDefault(); }
-      else if (k === "ArrowUp" || k === "ArrowDown") { closePanel(); e.preventDefault(); }
+      else if (k === "ArrowUp" || k === "ArrowDown") { if (inside) canvas.focus(); else closePanel(); e.preventDefault(); }
       return;
     }
     if (el !== canvas && el !== document.body) return;
-    if (k === "ArrowDown" && !e.repeat && to.z >= 7.9) { form.q.focus(); e.preventDefault(); return; }
-    if (k === "ArrowUp" || k === "ArrowDown") { const d = k === "ArrowUp" ? 1 : -1; if (calm()) { if (!e.repeat) step(d); } else walking = d; }
-    else if (k === "ArrowLeft" || k === "ArrowRight") { const d = k === "ArrowLeft" ? 1 : -1; if (calm()) { if (!e.repeat) glide({ a: to.a + d * Math.PI / 4 }); } else turning = d; }
-    else if (k === "Enter" || k === " ") { if (more && to.z <= end + 1.5) load(true); else visit(nearest()); }
+    if (k === "ArrowDown" && !inside && !e.repeat && pos.z >= 7.9 && Math.cos(pos.a) > 0.7) { form.q.focus(); e.preventDefault(); return; }
+    if (k === "ArrowUp" || k === "ArrowDown") { const d = k === "ArrowUp" ? 1 : -1; if (calm()) { if (!e.repeat) step(d); } else { queue = []; walking = d; } }
+    else if (k === "ArrowLeft" || k === "ArrowRight") { const d = k === "ArrowLeft" ? 1 : -1; if (calm()) { if (!e.repeat) glide({ a: to.a + d * Math.PI / 4 }); } else { if (rate < 9) { queue = []; to.x = pos.x; to.z = pos.z; to.y = EYE; } rate = 9; turning = d; } }
+    else if (k === "Enter" || k === " ") { if (inside) buttons()[0].focus(); else if (near >= 0) stepIn(near); else if (more && pos.z <= end + 1.5) load(true); else visit(nearest()); }
     else return;
     e.preventDefault();
   }
@@ -471,12 +606,13 @@ export function createStreet(root, { leave }) {
     vrCard = board([b.name, [b.kind, b.where].filter(Boolean).join(" · "), b.line], 2.4, 1.2, "#171717", "#ffffff");
     const left = !b.side; vrCard.position.set(left ? -1.7 : 1.7, 1.7, to.z); vrCard.rotation.y = to.a; world.add(vrCard);
   }
+  const look = new THREE.Vector3();
   function vrMove(dt) {
     const s = renderer.xr.getSession(); if (!s) return;
     for (const src of s.inputSources) {
       const ax = src.gamepad && src.gamepad.axes; if (!ax) continue;
       const v = ax[3] || 0;
-      if (Math.abs(v) > 0.2) { closePanel(); to.x = pos.x = 0; to.a = pos.a = 0; to.z = pos.z = clampZ(pos.z + v * dt * 2.6); }
+      if (Math.abs(v) > 0.2) { closePanel(); cam.getWorldDirection(look); travel(-v * dt * 2.2, Math.atan2(-look.x, -look.z)); }
     }
   }
 
@@ -489,17 +625,38 @@ export function createStreet(root, { leave }) {
     cam.updateProjectionMatrix();
   }
   new ResizeObserver(size).observe(stage);
+  /* Which shop are you at, and have you walked through its door? */
+  function where(dt) {
+    if (!shops.length || !world) return;
+    let i = -1;
+    if (Math.abs(pos.x) > 1.6) { const q = shopAt(pos.x, pos.z); if (q >= 0) { const [, lz] = local(q, pos.x, pos.z); if (lz < 4.4 && (lz < 0 || Math.sin(pos.a) * -pos.x > 0.35 * Math.abs(pos.x))) i = q; } }
+    if (i >= 0 && i !== live && !queue.length && current < 0) makeRoom(i);
+    const lz = live >= 0 ? local(live, pos.x, pos.z) : null, now = !!lz && Math.abs(lz[0]) < 3 && lz[1] < (inside ? -0.35 : -0.75);
+    if (now && !inside) { inside = true; closePanel(); arrive(); } else if (!now && inside) leftShop();
+    if (room) room.swing(lz && Math.abs(lz[0] - doorX(live)) < 1.5 && Math.abs(lz[1] + 0.4) < 1.75 ? 1 : 0, calm() ? 0 : dt);
+    const chip = inside || i < 0 || queue.length || !panel.hidden ? -1 : i;
+    if (chip !== near) { near = chip; const d = $("[data-door]"); d.hidden = near < 0; root.classList.toggle("at-door", near >= 0); if (near >= 0) d.textContent = `Go inside ${shops[near].name}`; }
+  }
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
     if (renderer.xr.isPresenting) {
       vrMove(dt); rig.position.set(pos.x, 0, pos.z); rig.rotation.y = pos.a;
     } else {
-      if (walking) { to.x = 0; to.p = 0; to.a = Math.abs(to.a) > 1.2 ? 0 : to.a; to.z = clampZ(to.z - walking * dt * 5.5); }
+      /* Walking: a steady pace, starts and stops quickly, always the way you're facing. */
+      const top = inside ? 2.1 : 3.9, want = walking ? walking * top : tapped ? Math.sign(tapped) * Math.min(top, Math.abs(tapped) * 6 + 0.4) : 0;
+      speed += (want - speed) * (1 - Math.exp(-dt * (want ? 9 : 14)));
+      if (walking) { tapped = 0; rate = 9; if (Math.abs(to.p) > 0.02) to.p *= 1 - dt * 2; to.y = EYE; }
+      if (Math.abs(speed) > 0.03) { arriving = false; const go = speed * dt; if (tapped) { const t = Math.sign(tapped); tapped -= go; if (Math.sign(tapped) !== t) tapped = 0; } travel(go); bob += Math.abs(go); } else if (!want) speed = 0;
       if (turning) to.a += turning * dt * 1.6;
-      if (!calm()) { const e = 1 - Math.exp(-dt * 4.2); for (const k in to) pos[k] += (to[k] - pos[k]) * e; }
-      rig.position.set(pos.x, pos.y, pos.z); rig.rotation.y = 0; cam.position.set(0, 0, 0); cam.rotation.set(pos.p, pos.a, 0);
+      if (!calm()) {
+        const e = 1 - Math.exp(-dt * rate); for (const k in to) pos[k] += (to[k] - pos[k]) * e;
+        if (queue.length && Math.hypot(to.x - pos.x, to.z - pos.z) < 0.45) { const n = queue.shift(); if (n.a !== undefined) n.a = turnTo(n.a); Object.assign(to, n); }
+        /* No greeting to watch? Then face the wall of products instead. */
+        else if (arriving && inside && !queue.length && Math.hypot(to.x - pos.x, to.z - pos.z) < 0.3) { arriving = false; if (!liveInfo.video && (liveInfo.stock || []).length) { const o = spot(live, doorX(live) * 0.72, -2.6, (shops[live].look.flip ? -1 : 1) * 1.35); to.a = turnTo(o.a); to.x = o.x; to.z = o.z; rate = 2.6; } }
+      }
+      rig.position.set(pos.x, pos.y + (calm() ? 0 : Math.sin(bob * 4.2) * 0.022 * Math.min(1, Math.abs(speed) / 2)), pos.z); rig.rotation.y = 0; cam.position.set(0, 0, 0); cam.rotation.set(pos.p, pos.a, 0);
     }
-    if (walkers.length) stroll(dt);
+    where(dt); if (walkers.length) stroll(dt);
     dome.position.copy(rig.position);
     renderer.render(scene, cam);
     /* If the device is struggling, soften the picture rather than let it stutter. */
@@ -507,10 +664,10 @@ export function createStreet(root, { leave }) {
   }
 
   return {
-    load: () => load(), stats: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }), focus(id) { focusId = id; },
-    start() { active = true; root.classList.remove("entering"); size(); load(); renderer.setAnimationLoop(frame); canvas.focus({ preventScroll: true }); },
+    load: () => load(), at: () => ({ ...pos, inside, near, live, current, speed }), stats: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }), focus(id) { focusId = id; },
+    start() { active = true; size(); load(); renderer.setAnimationLoop(frame); canvas.focus({ preventScroll: true }); },
     stop() {
-      active = false; walking = turning = 0; token++;
+      active = false; walking = turning = 0; token++; leftShop(); near = -1; $("[data-door]").hidden = true; root.classList.remove("at-door");
       const s = renderer.xr.getSession(); if (s) s.end();
       renderer.setAnimationLoop(null); panel.hidden = true; root.classList.remove("has-panel"); clear(); renderer.render(new THREE.Scene(), cam); renderer.renderLists.dispose();
     }

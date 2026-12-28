@@ -468,3 +468,48 @@ h1, h2 { text-wrap: balance; }
   .view-toggle[aria-checked="true"] .track i { transform: translateX(16px); }
   .menu-btn { padding: .4rem .55rem; font-size: .8rem; }
 }
+
+/* Inside a shop */
+.street-panel-actions { flex-wrap: wrap; }
+.street-panel-actions .btn { flex: 1 1 40%; }
+.street-controls .leave { display: none; }
+.in-shop .street-controls .leave { display: block; }
+.street-door { justify-self: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; box-shadow: 0 6px 24px rgba(23,23,23,.35); }
+.at-door .street-plate, .at-door .street-info, .in-shop .street-info, .in-shop .street-search, .in-shop .street-plate, .in-shop [data-next] { display: none !important; }
+.shop-bar { background: #fff; color: var(--ink); border-radius: var(--radius); padding: .7rem .8rem .5rem; box-shadow: 0 14px 40px rgba(23,23,23,.4); }
+.shop-title { margin: 0 0 .5rem; line-height: 1.25; overflow-wrap: anywhere; }
+.shop-title b { font: 700 1.1rem/1.2 var(--display, "Bricolage Grotesque", sans-serif); }
+.shop-title span { color: var(--muted, #5b5b63); font-size: .875rem; }
+.shop-menu { display: flex; flex-wrap: wrap; gap: .4rem; }
+.shop-menu .btn { flex: 1 1 30%; min-height: 44px; padding: .4rem .5rem; white-space: nowrap; font-size: .95rem; justify-content: center; text-align: center; }
+.shop-own { display: flex; align-items: center; min-height: 44px; font-size: .9rem; }
+.item-sheet { width: min(460px, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); border: 0; border-radius: var(--radius); padding: 0; background: #fff; color: var(--ink); overflow: auto; }
+.item-sheet::backdrop { background: rgba(23,23,23,.6); }
+.item-sheet img { display: block; width: 100%; max-height: 56dvh; object-fit: contain; background: #f3f1ee; }
+.item-text { padding: 1rem 1.1rem .3rem; }
+.item-text h2 { font-size: 1.3rem; margin: 0; overflow-wrap: anywhere; }
+.item-text p { margin: .2rem 0 0; }
+.item-price { color: var(--accent); font-weight: 700; font-size: 1.15rem; }
+.item-text :empty { display: none; }
+.item-actions { display: flex; gap: .4rem; padding: .7rem 1.1rem 1.1rem; }
+.item-actions .btn { flex: 1; }
+@media (max-height: 480px) and (orientation: landscape) { .shop-bar { position: absolute; right: calc((min(560px, 100vw - 1.5rem) - 100vw) / 2 + .75rem); bottom: 52px; width: 300px; padding: .5rem .6rem .2rem; } .shop-menu .btn { flex-basis: 44%; } .item-sheet img { max-height: 44dvh; } }
+@media (min-width: 900px) { .shop-bar { position: absolute; right: calc((560px - 100vw) / 2 + 1.5rem); bottom: 0; width: 340px; } .shop-menu .btn { flex-basis: 44%; } }
+
+/* My shop: photos and welcome video */
+.my-shop { display: grid; gap: 1rem; max-width: 760px; }
+.my-shop .card h2 { margin-bottom: .35rem; }
+.pick { position: relative; display: inline-flex; }
+.pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.pick:focus-within .btn { outline: 3px solid var(--link, #2563eb); outline-offset: 2px; }
+.my-stock { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .8rem; margin-top: 1rem; }
+.my-stock:empty { display: none; }
+.my-item { display: grid; gap: .4rem; align-content: start; }
+.my-item img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: #f3f1ee; }
+.my-item input { width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; padding: 0 .7rem; font: 500 1rem var(--body); }
+.my-item button, .my-video button { justify-self: start; min-height: 44px; border: 0; background: none; color: var(--link, #2563eb); font: 600 .95rem var(--body); padding: 0; cursor: pointer; }
+.my-video { margin-top: 1rem; display: grid; gap: .3rem; justify-items: start; }
+.my-video video { width: min(220px, 60vw); max-height: 380px; border-radius: 10px; background: #171717; }
+.my-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.my-shop [hidden], .street-door[hidden] { display: none !important; }
+@media (min-width: 900px) and (max-width: 1320px) { .shop-bar, .street-panel { bottom: 60px; } }

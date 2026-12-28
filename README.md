@@ -69,3 +69,10 @@ Approving makes the business public through `hbi_members`. If it claims an exist
 3. Business dashboard: edit profile, post updates, offers and events
 4. Stripe subscriptions once the billing period and plan inclusions are confirmed
 5. Later, as separate modules: HBI Work (CV upload, hiring flags, AI matching), and hand-offs to Creator, Creative Side Media and Paperless Society
+
+## Walk-in shops
+
+- `assets/street.js` walks the way you face. Shops are solid; you go in through the door. The shop you're at gets a real room from `assets/interior.js` (furniture is an illustration by business type, photos and video only ever come from the owner).
+- `#/street/<id>?in=1` opens straight inside a shop. `#/my-shop/<id>` lets anyone try photos and a welcome video on their own device, nothing is uploaded.
+- An approved business gets a private link: `select hbi.shop_link('HBI-000012');`. A new link replaces the old one. Files go to the `hbi-shop-photos` and `hbi-shop-video` buckets through the `hbi-shop` edge function, records are in `hbi.shop_media`.
+- To take something down: `delete from hbi.shop_media where path = '...'`, then remove the file in Supabase Storage.

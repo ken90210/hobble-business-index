@@ -324,6 +324,7 @@
               ${tel ? `<a class="btn btn-accent" href="tel:${esc(tel)}">${icon("phone")} Call</a>` : ""}
               ${b.website ? `<a class="btn ${maps || tel ? "btn-ghost" : "btn-accent"}" href="${esc(b.website)}" target="_blank" rel="noopener">${icon("web")} Website</a>` : ""}
               <a class="btn btn-ghost" href="#/street/${esc(b.id)}">${icon("street")} See it on the street</a>
+              <a class="btn btn-ghost" href="#/street/${esc(b.id)}?in=1">Go inside</a>
               <button class="btn ${following ? "btn-ghost" : maps || tel || b.website ? "btn-ghost" : "btn-accent"}" data-follow="${esc(b.id)}" aria-pressed="${following}">${following ? "Following" : "Follow"}</button>
               <button class="btn btn-ghost" data-share>Share</button>
             </div>
@@ -353,7 +354,7 @@
           </div>
           ${b.rating ? `<div class="card pad"><h2>Food hygiene</h2><p class="hygiene big">${hygieneHtml(b.rating)}</p><p class="muted small">Official Food Standards Agency rating${b.rating.date ? ` from ${esc(b.rating.date)}` : ""}. It's about hygiene, not a customer review. <a href="https://ratings.food.gov.uk/" target="_blank" rel="noopener">Check the latest</a></p></div>` : ""}
           ${b.hiring ? `<div class="card pad hire-card"><h2>Hiring</h2><p>${esc(b.name)} is looking for people. HBI's matching is on the way.</p><a href="#/work" class="link-arrow">Find out more →</a></div>` : ""}
-          <div class="card pad"><h2>Is this your business?</h2><p class="muted small">Claim it for free to add photos, offers and your real contact details.</p><a href="${claim}" class="link-arrow">Claim or update →</a></div>
+          <div class="card pad"><h2>Is this your business?</h2><p class="muted small">Claim it for free to add photos, offers and your real contact details.</p><a href="${claim}" class="link-arrow">Claim or update →</a><br><a href="#/my-shop/${encodeURIComponent(b.id)}" class="link-arrow">Try your photos in the 3D shop →</a></div>
         </aside>
       </section>
       <section class="one-id">
@@ -514,6 +515,7 @@
     else if (p0 === "b" && p1) html = profile(decodeURIComponent(p1));
     else if (p0 === "l" && p1) html = listingPage(decodeURIComponent(p1));
     else if (p0 === "street" && p1) html = /^HBI-/i.test(p1) ? listingPage(decodeURIComponent(p1)) : profile(decodeURIComponent(p1)); /* the text version of a 3D address */
+    else if (p0 === "my-shop") html = window.HBIMyShop.page(p1 ? decodeURIComponent(p1) : "", !p1);
     else if (p0 === "join") html = join(params);
     else if (p0 === "pricing") html = pricing();
     else if (p0 === "work") html = work();
@@ -527,6 +529,7 @@
     if (p0) main.focus({ preventScroll: true });
     if (!["b", "l", "street"].includes(p0) || !main.querySelector(".pro-hero, [data-listing]")) bind();
     fronts();
+    if (p0 === "my-shop") window.HBIMyShop.bind(main, params);
     const feat = main.querySelector("[data-featured]"); if (feat) loadRatings(feat);
     reveal();
   }

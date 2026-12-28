@@ -66,17 +66,37 @@
         <p class="small muted" data-p-badge></p>
         <div class="street-panel-actions">
           <button class="btn btn-accent" type="button" data-inside>Go inside</button>
+          <button class="btn btn-ghost" type="button" data-look>Look in the window</button>
           <a class="btn btn-ghost" data-p-map target="_blank" rel="noopener" hidden>Directions</a>
         </div>
       </div>
       <p class="street-info" data-street-info role="status"></p>
+      <button class="btn btn-accent street-door" type="button" data-door hidden></button>
+      <div class="shop-bar" data-shop hidden>
+        <p class="shop-title"><b data-s-name></b> <span data-s-kind></span></p>
+        <nav class="shop-menu" aria-label="Shop menu">
+          <a class="btn btn-accent" data-s-call>Call</a>
+          <a class="btn btn-accent" data-s-web target="_blank" rel="noopener">Visit the website</a>
+          <button class="btn btn-ghost" type="button" data-s-products>Products</button>
+          <button class="btn btn-ghost" type="button" data-s-play>Play welcome</button>
+          <a class="btn btn-ghost" data-s-page>Business page</a>
+          <a class="btn btn-ghost" data-s-map target="_blank" rel="noopener">Directions</a>
+        </nav>
+        <a class="shop-own" data-s-own></a>
+      </div>
       <div class="street-controls">
         <button type="button" data-walk="-1">Back</button>
         <button type="button" data-walk="1">Walk</button>
         <button type="button" data-next>Next shop</button>
+        <button type="button" class="leave" data-s-out>Leave shop</button>
         <button type="button" data-vr hidden>VR headset</button>
       </div>
     </div>
+    <dialog class="item-sheet" data-sheet aria-label="Product">
+      <img data-i-img alt="" />
+      <div class="item-text"><h2 data-i-name></h2><p class="item-price" data-i-price></p><p class="small muted" data-i-count></p></div>
+      <div class="item-actions"><button class="btn btn-ghost" type="button" data-i-prev>Previous</button><button class="btn btn-ghost" type="button" data-i-next>Next</button><button class="btn btn-accent" type="button" data-i-close>Close</button></div>
+    </dialog>
   </section>
 
   <footer class="site-footer">
@@ -115,6 +135,7 @@
   <script src="assets/shopfront.js"></script>
   <script src="assets/data.js"></script>
   <script src="assets/store.js"></script>
+  <script src="assets/my-shop.js"></script>
   <script src="assets/app.js"></script>
   <script src="assets/view-toggle.js"></script>
 </body>
