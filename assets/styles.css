@@ -228,3 +228,61 @@ p { margin: 0 0 1em; }
   .profile-head { align-items: flex-start; }
 }
 [data-dir-more][hidden] { display: none; }
+
+/* ---- Static / 3D switch and street ---- */
+.view-toggle { display: inline-flex; align-items: center; gap: .5rem; margin-left: auto; min-height: 44px; padding: 0 .2rem; background: none; border: 0; color: var(--ink); font: 600 .95rem var(--body); cursor: pointer; }
+.view-toggle [data-view-label] { min-width: 2.9em; text-align: right; }
+.view-toggle .track { width: 48px; height: 28px; border-radius: 14px; background: #77738c; position: relative; transition: background-color .2s ease; }
+.view-toggle .track i { position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s ease, background-color .2s ease; }
+.view-toggle[aria-checked="true"] .track { background: var(--ink); }
+.view-toggle[aria-checked="true"] .track i { transform: translateX(20px); background: var(--accent); }
+.view-toggle[aria-busy="true"] { opacity: .6; }
+.is-3d { overflow: hidden; }
+.is-3d #main, .is-3d .site-footer { display: none; }
+.street { position: fixed; inset: 65px 0 0; background: #2b2856; z-index: 10; }
+.street[hidden], .street [hidden] { display: none !important; }
+.street-stage, .street-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.street-stage canvas { touch-action: none; outline: none; transition: opacity .25s ease; }
+.street-stage canvas:focus-visible { box-shadow: inset 0 0 0 3px var(--accent); }
+.street-stage canvas.fade { opacity: 0; }
+.street-search { position: absolute; top: .75rem; left: 50%; transform: translateX(-50%); width: min(560px, 100% - 1.5rem); display: flex; gap: .35rem; padding: .3rem; background: #fff; border-radius: 999px; }
+.street-search input { min-width: 0; flex: 1.5; min-height: 44px; border: 0; background: transparent; padding: 0 .6rem 0 .9rem; font: 500 1rem var(--body); color: var(--text); }
+.street-search #splace { flex: 1; border-left: 1px solid var(--line); padding-left: .6rem; }
+.street-search input:focus { outline: none; }
+.street-search:focus-within { box-shadow: 0 0 0 3px var(--accent); }
+.street-search .btn { padding: 0 1.1rem; }
+.street-bottom { position: absolute; left: 50%; bottom: calc(.75rem + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(560px, 100% - 1.5rem); display: grid; gap: .5rem; pointer-events: none; }
+.street-bottom > * { pointer-events: auto; }
+.street-info { justify-self: center; margin: 0; padding: .35rem .9rem; border-radius: 999px; background: var(--ink); color: #fff; font-size: .875rem; text-align: center; }
+.street-info:empty, .has-panel .street-info { display: none; }
+.street-controls { display: flex; gap: .4rem; }
+.street-controls button { flex: 1; min-height: 50px; border: 0; border-radius: 14px; background: #fff; color: var(--ink); font: 600 1rem var(--body); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+.street-controls button:active { background: var(--accent); }
+.street-panel { background: #fff; border-radius: var(--radius); padding: 1rem 1.1rem; }
+.street-panel h2 { font-size: 1.3rem; margin-bottom: .25rem; overflow-wrap: anywhere; }
+.street-panel p { margin-bottom: .35rem; }
+.street-panel-actions { display: flex; gap: .5rem; margin-top: .6rem; }
+.street-panel-actions .btn { flex: 1; padding: .5rem .6rem; white-space: nowrap; }
+@media (min-width: 900px) {
+  .street-panel { position: absolute; right: calc((560px - 100vw) / 2 + 1.5rem); bottom: 0; width: 330px; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .has-panel .street-search { display: none; }
+  .street-panel { position: absolute; right: calc((min(560px, 100vw - 1.5rem) - 100vw) / 2 + .75rem); bottom: 52px; width: 270px; padding: .7rem .9rem; }
+  .street-controls button { min-height: 44px; }
+}
+@media (max-width: 720px) {
+  .header-inner { gap: .6rem; }
+  .brand-text { line-height: 1.1; }
+  .brand-text b { display: block; white-space: nowrap; }
+}
+.nav .btn, .brand-text { white-space: nowrap; }
+@media (min-width: 721px) and (max-width: 880px) { .brand-text { display: none; } }
+@media (max-width: 400px) {
+  .header-inner { width: calc(100% - 1.5rem); gap: .4rem; }
+  .brand { gap: .4rem; }
+  .brand-mark { width: 38px; height: 38px; }
+  .brand-text { font-size: .85rem; }
+  .view-toggle { gap: .35rem; font-size: .88rem; }
+  .menu-btn { padding: .4rem .7rem; font-size: .88rem; }
+}

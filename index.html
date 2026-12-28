@@ -31,6 +31,9 @@
         <span class="brand-mark" aria-hidden="true">HBI</span>
         <span class="brand-text">Hobble <b>Business Index</b></span>
       </a>
+      <button class="view-toggle" type="button" role="switch" aria-checked="false" aria-label="3D view" data-view-toggle>
+        <span data-view-label>Static</span><span class="track" aria-hidden="true"><i></i></span>
+      </button>
       <button class="menu-btn" aria-expanded="false" aria-controls="nav" data-menu>Menu</button>
       <nav id="nav" class="nav">
         <a href="#/search">Explore</a>
@@ -42,6 +45,36 @@
   </header>
 
   <main id="main" tabindex="-1"></main>
+
+  <section id="street" class="street" aria-label="3D street" hidden>
+    <div class="street-stage" data-stage></div>
+    <form class="street-search" data-street-search role="search">
+      <label class="sr" for="sq">Search businesses</label>
+      <input id="sq" name="q" type="search" placeholder="Pizza, café, shop…" autocomplete="off" />
+      <label class="sr" for="splace">Area or postcode</label>
+      <input id="splace" name="place" type="search" placeholder="Area" autocomplete="postal-code" />
+      <button class="btn btn-accent" type="submit">Find</button>
+    </form>
+    <div class="street-bottom">
+      <div class="street-panel" data-panel hidden>
+        <h2 data-p-name></h2>
+        <p class="small" data-p-kind></p>
+        <p data-p-line></p>
+        <p class="small muted" data-p-badge></p>
+        <div class="street-panel-actions">
+          <button class="btn btn-accent" type="button" data-inside>Go inside</button>
+          <button class="btn btn-ghost" type="button" data-close>Close</button>
+        </div>
+      </div>
+      <p class="street-info" data-street-info role="status"></p>
+      <div class="street-controls">
+        <button type="button" data-walk="-1">Back</button>
+        <button type="button" data-walk="1">Walk</button>
+        <button type="button" data-next>Next shop</button>
+        <button type="button" data-vr hidden>VR headset</button>
+      </div>
+    </div>
+  </section>
 
   <footer class="site-footer">
     <div class="wrap footer-inner">
@@ -72,5 +105,6 @@
   <script src="assets/data.js"></script>
   <script src="assets/store.js"></script>
   <script src="assets/app.js"></script>
+  <script src="assets/view-toggle.js"></script>
 </body>
 </html>
