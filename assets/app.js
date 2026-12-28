@@ -78,10 +78,10 @@
         <label class="sr" for="q">Search businesses</label>
         <input id="q" name="q" type="search" placeholder="Try “coffee in SW10”" value="${esc(q)}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest" />
         <label class="sr" for="place">Area or postcode</label>
-        <input id="place" name="place" class="place" type="search" placeholder="Area or postcode, e.g. SW10" value="${esc(place)}" autocomplete="postal-code" />
+        <input id="place" name="place" class="place" type="search" placeholder="Area or postcode" value="${esc(place)}" autocomplete="postal-code" />
         <button class="here" type="button" data-here aria-label="Use my location" title="Use my location">${icon("here")}</button>
         <label class="sr" for="cat">Category</label>
-        <select id="cat" name="cat"><option value="">All categories</option>${opts}</select>
+        <select id="cat" name="cat"><option value="">Any type</option>${opts}</select>
         <button class="btn btn-accent" type="submit">Search</button>
         <ul class="suggest" id="suggest" role="listbox" aria-label="Suggestions" hidden></ul>
       </form>`;
@@ -93,10 +93,10 @@
     return `
       <section class="hero">
         <div class="wrap hero-copy">
+          ${searchBar()}
           <p class="eyebrow">The index for independent business</p>
           <h1>Find the businesses <span class="hl">around you</span>.<br/>Get found by the people near you.</h1>
           <p class="lede">Shops, trades, food, beauty, artists and makers — searchable, discoverable and connected in one place. Starting local, built to grow across the UK and beyond.</p>
-          ${searchBar()}
           <div class="chips" aria-label="Popular categories">
             ${S.categories().slice(0, 5).map((c) => `<a class="chip" href="#/search?cat=${c.id}">${icon(c.id)} ${esc(c.name)}</a>`).join("")}
           </div>
