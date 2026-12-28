@@ -138,13 +138,13 @@
       const find = (a, b) => rpc("hbi_find", { p_q: a, p_place: b, p_cat: cat, p_limit: limit, p_offset: offset });
       const rows = await find(q, place), total = rows.length ? Number(rows[0].total) : 0, words = q.trim().split(/\s+/);
       let better = null;
-      /* "pizza camden": see whether the last word or two is really a place, and use whichever reading finds more. */
+      /* "pizza camden": see whether the last word or two is really a place, and switch only when that finds at least three times as many (so "Thai Square" stays a name). */
       const topic = rows.length ? rows[0].understood : "";
       if (guess && !place && !offset && (total < 3 || topic) && words.length > 1) {
         for (const n of [2, 1]) {
           if (words.length <= n || better) continue;
           const a = words.slice(0, -n).join(" "), b = words.slice(-n).join(" "), r = await find(a, b);
-          if (r.length && Number(r[0].total) > total) better = { q: a, place: b };
+          if (r.length && Number(r[0].total) > total * 3) better = { q: a, place: b };
         }
       }
       return { rows, total, better, understood: rows.length ? rows[0].understood || "" : "" };
