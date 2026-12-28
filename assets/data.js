@@ -41,18 +41,19 @@ window.HBI_FEATURED = [
 
 window.HBI_SEED = [
   {
-    slug: "paperless-society", name: "Paperless Society", category: "professional", type: "Hobble partner",
-    area: "UK", tagline: "The smarter way to go paperless.",
+    slug: "hobble-tap", name: "Hobble Tap", category: "professional", type: "Hobble partner",
+    area: "UK", tagline: "One tap shares everything.",
     about: "NFC tap cards and digital business profiles. One tap shares your contact details, website, socials and links — no app needed.",
     services: ["NFC business cards", "Digital profiles", "QR codes"],
     tags: ["nfc", "business cards", "digital profile"], hiring: false, sample: false,
-    website: "https://www.paperlesssociety.co.uk", email: "hellopaperlesssociety@gmail.com"
+    website: "https://hobbletap.com", email: "hellopaperlesssociety@gmail.com"
   }
 ];
 
+/* None of these are on sale yet. The pricing page says so. */
 window.HBI_PLANS = [
   { id: "starter",   name: "Starter",   price: 97,  summary: "Basic business presence",
-    features: ["Business profile with logo & description", "Category & location listing", "Contact details & website link", "Social media links"] },
+    features: ["Business profile with your logo", "Help setting up your page", "Contact details & website link", "Social media links"] },
   { id: "unlimited", name: "Unlimited", price: 297, summary: "Expanded features and promotion", featured: true,
     features: ["Everything in Starter", "Photos, videos & updates", "Events, offers & promotions", "Promoted placement in search"] },
   { id: "pro",       name: "SAS Pro",   price: 497, summary: "Advanced business tools and services",

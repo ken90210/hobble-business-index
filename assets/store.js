@@ -168,6 +168,11 @@ inArea: (p) => /kensington|chelsea|notting|earl|holland park|portobello|knightsb
       catch (e) { throw new Error("We couldn't reach HBI. Check your connection and try again."); }
       const b = await res.json().catch(() => null); if (!res.ok) throw new Error((b && b.error) || "Something went wrong. Please try again."); return b;
     },
+    async admin(action, data = {}) {
+      let res; try { res = await fetch(`${SUPABASE_URL}/functions/v1/hbi-admin`, { method: "POST", headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ ...data, action }) }); }
+      catch (e) { throw new Error("We couldn't reach HBI. Check your connection and try again."); }
+      const b = await res.json().catch(() => null); if (!res.ok) throw Object.assign(new Error((b && b.error) || "Something went wrong. Please try again."), { status: res.status }); return b;
+    },
     async sendMedia(key, kind, blob, extra = {}) {
       const type = blob.type.split(";")[0], u = await window.HBIStore.myShop(key, "upload", { kind, type });
       const r = await fetch(u.url, { method: "PUT", headers: { "Content-Type": type }, body: blob }); if (!r.ok) throw new Error("The upload didn't finish. Please try again.");

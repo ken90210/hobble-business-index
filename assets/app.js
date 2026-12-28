@@ -121,8 +121,8 @@
             <ul class="ticks">
               <li>Search by name or category</li>
               <li>Find independent businesses you didn't know existed</li>
-              <li>Follow businesses for updates, offers and events</li>
-              <li>Contact, book or visit directly</li>
+              <li>Walk down the street in 3D and step inside</li>
+              <li>Call, visit the website or get directions</li>
             </ul>
             <a href="#/search" class="btn btn-ghost">Start exploring</a>
           </div>
@@ -130,10 +130,10 @@
             <p class="eyebrow">For businesses</p>
             <h2>More than a phone number in a list</h2>
             <ul class="ticks">
-              <li>Your profile: logo, story, services and service areas</li>
-              <li>Share photos, videos, updates and promotions</li>
-              <li>Link to bookings, enquiries and your shop</li>
-              <li>Connect with other local businesses</li>
+              <li>Your own page: story, services and contact details</li>
+              <li>A 3D shop with your photos, prices and a video welcome</li>
+              <li>A QR card that opens your page</li>
+              <li>Coming soon: updates, offers and hiring</li>
             </ul>
             <a href="#/join" class="btn btn-accent">List your business</a>
           </div>
@@ -329,7 +329,7 @@
               ${b.website ? `<a class="btn ${maps || tel ? "btn-ghost" : "btn-accent"}" href="${esc(b.website)}" target="_blank" rel="noopener">${icon("web")} Website</a>` : ""}
               <a class="btn btn-ghost" href="#/street/${esc(b.id)}">${icon("street")} See it on the street</a>
               <a class="btn btn-ghost" href="#/street/${esc(b.id)}?in=1">Go inside</a>
-              <button class="btn ${following ? "btn-ghost" : maps || tel || b.website ? "btn-ghost" : "btn-accent"}" data-follow="${esc(b.id)}" aria-pressed="${following}">${following ? "Following" : "Follow"}</button>
+              <button class="btn ${following ? "btn-ghost" : maps || tel || b.website ? "btn-ghost" : "btn-accent"}" data-follow="${esc(b.id)}" aria-pressed="${following}">${following ? "Saved" : "Save"}</button>
               <button class="btn btn-ghost" data-share>Share</button>
             </div>
           </div>
@@ -341,7 +341,6 @@
           ${b.services.length ? `<div class="card pad"><h2>Products &amp; services</h2><ul class="pill-list">${b.services.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div>` : ""}
           <div class="card pad" data-photos><h2>Photos</h2><div class="blank">${icon("camera")}<p>No photos yet. The shopfront above is an illustration, not a photo of the real place. <a href="${claim}">Own it? Add yours</a></p></div></div>
           <div class="card pad"><h2>Reviews</h2><div class="blank">${icon("chat")}<p>Customer reviews aren't on HBI yet.${maps ? ` <a href="${esc(maps)}" target="_blank" rel="noopener">Look for reviews and opening hours on Google Maps</a>` : ""}</p></div></div>
-          ${b.member ? `<div class="card pad"><h2>Updates &amp; offers</h2><p class="muted">No updates yet. Follow ${esc(b.name)} to see news, events and promotions here.</p></div>` : ""}
         </div>
         <aside class="stack">
           <div class="card pad" data-contact>
@@ -359,7 +358,7 @@
           </div>
           ${b.rating ? `<div class="card pad"><h2>Food hygiene</h2><p class="hygiene big">${hygieneHtml(b.rating)}</p><p class="muted small">Official Food Standards Agency rating${b.rating.date ? ` from ${esc(b.rating.date)}` : ""}. It's about hygiene, not a customer review. <a href="https://ratings.food.gov.uk/" target="_blank" rel="noopener">Check the latest</a></p></div>` : ""}
           ${b.hiring ? `<div class="card pad hire-card"><h2>Hiring</h2><p>${esc(b.name)} is looking for people. HBI's matching is on the way.</p><a href="#/work" class="link-arrow">Find out more →</a></div>` : ""}
-          <div class="card pad"><h2>Is this your business?</h2><p class="muted small">Claim it for free to add photos, offers and your real contact details.</p><a href="${claim}" class="link-arrow">Claim or update →</a><br><a href="#/my-shop/${encodeURIComponent(b.id)}" class="link-arrow">Try your photos in the 3D shop →</a></div>
+          <div class="card pad"><h2>Is this your business?</h2><p class="muted small">Claim it for free to add photos, a video welcome and your own contact details.</p><a href="${claim}" class="link-arrow">Claim or update →</a><br><a href="#/my-shop/${encodeURIComponent(b.id)}" class="link-arrow">Try your photos in the 3D shop →</a></div>
         </aside>
       </section>
       <section class="one-id">
@@ -448,14 +447,14 @@
           <div class="hp" aria-hidden="true"><label>Leave this empty<input name="company_url" tabindex="-1" autocomplete="off" /></label></div>
           <p class="form-error" data-error role="alert"></p>
           <button class="btn btn-accent btn-block" type="submit">Send my listing</button>
-          <p class="muted small">We check each listing before it goes public. Everything except your email will then show on your page. To change or delete your details, email <a href="mailto:globalhobble@gmail.com">globalhobble@gmail.com</a>.</p>
+          <p class="muted small">We check each listing before it goes public. Everything except your email will then show on your page. <a href="#/privacy">How we use your details, and how to change or delete them</a>.</p>
         </form>
         <div class="preview-wrap">
           <p class="eyebrow">Live preview</p>
           <div data-preview></div>
           <div class="card pad addon">
             <h3>Need more than a listing?</h3>
-            <p class="small muted">No logo yet? Creative Side Media can make one. Need uniforms or merch? Try Creator. Want a tap-to-share card? Paperless Society has you covered.</p>
+            <p class="small muted">No logo yet? Creative Side Media can make one. Need uniforms or merch? Try Creator. Want a tap-to-share card? Hobble Tap has you covered.</p>
           </div>
         </div>
       </section>`;
@@ -466,24 +465,56 @@
       <section class="page-head">
         <div class="wrap">
           <p class="eyebrow">Pricing</p>
-          <h1>Free to search. Paid to stand out.</h1>
-          <p class="lede">Anyone can discover businesses on HBI for free. Businesses choose how visible they want to be.</p>
+          <h1>Free to search. Free to join.</h1>
+          <p class="lede">Everything on HBI is free today. Paid plans are coming for businesses that want more.</p>
         </div>
       </section>
       <section class="wrap section">
+        <div class="card pad plan-now">
+          <h2>Free, and ready now</h2>
+          <ul class="ticks"><li>Your own page with your story, services and contact details</li><li>A 3D shop people can walk into</li><li>Up to 16 photos with names and prices</li><li>A video welcome from you or your team</li><li>A QR card that opens your page</li></ul>
+          <a href="#/join" class="btn btn-accent">List your business</a>
+        </div>
+        <div class="section-head"><h2>Paid plans, coming soon</h2></div>
+        <p class="muted">You can't buy these yet. Prices and features may change before they launch.</p>
         <div class="plans">
           ${S.plans().map((p) => `
-            <div class="card plan ${p.featured ? "plan-featured" : ""} reveal">
-              ${p.featured ? `<span class="badge badge-new">Most popular</span>` : ""}
-              <h2>${esc(p.name)}</h2>
+            <div class="card plan reveal">
+              <h3>${esc(p.name)}</h3>
               <p class="muted">${esc(p.summary)}</p>
               <p class="price">£${p.price}</p>
               <ul class="ticks">${p.features.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>
-              <a href="#/join" class="btn ${p.featured ? "btn-accent" : "btn-ghost"} btn-block">Get started</a>
+              <a href="mailto:globalhobble@gmail.com?subject=${encodeURIComponent(`HBI ${p.name} plan`)}&amp;body=${encodeURIComponent("Please tell me when this plan is ready. My business is: ")}" class="btn btn-ghost btn-block">Tell me when it's ready</a>
             </div>`).join("")}
         </div>
-        <p class="muted small center">Indicative founding prices. Billing period and exact inclusions are being finalised.</p>
       </section>`;
+  }
+
+  /* DRAFT. The parts in [brackets] need Ken's answers, and somebody qualified should check it before it goes live. */
+  function privacy() {
+    return `
+      <section class="page-head"><div class="wrap"><h1>Privacy</h1><p class="lede">What we collect, why, and how to change or delete it.</p></div></section>
+      <section class="wrap section"><div class="prose card pad">
+        <p class="note"><b>Draft.</b> The parts in [brackets] still need filling in, and this needs checking by someone qualified.</p>
+        <h2>Who we are</h2>
+        <p>Hobble Business Index is run by [legal name of the business or person], [postal address]. Email <a href="mailto:globalhobble@gmail.com">globalhobble@gmail.com</a>. ICO registration: [number, if you need one].</p>
+        <h2>If you list a business</h2>
+        <p>We keep what you type into the form: business name, type, location, description, services, email, phone, website and social links. If you add them, we also keep your photos, prices and welcome video.</p>
+        <ul><li><b>Public:</b> everything except your email address, once we've approved your listing.</li><li><b>Private:</b> your email. We use it to run your listing and to contact you about it. We don't sell it.</li></ul>
+        <p>Our reason in law for using it is [providing the listing you asked for / our legitimate interest in running a business directory]. We keep it while your listing is live and for [12 months] afterwards.</p>
+        <p>We shrink photos on your phone before they're uploaded, which also removes the location hidden inside them. Only film people who have agreed to be seen.</p>
+        <h2>If your business is already listed</h2>
+        <p>We use public records: food hygiene ratings from the Food Standards Agency, and shops and contact details from OpenStreetMap. To correct or remove a listing, email us its name and address.</p>
+        <h2>If you're just looking</h2>
+        <p>You don't need an account. We don't use advertising or tracking cookies. Your browser remembers a few choices on your own device: text or 3D view, businesses you've saved, and your private shop link if you have one.</p>
+        <p>If you tap “Use my location”, your position goes to postcodes.io, a free service, to find your postcode. We don't keep it.</p>
+        <h2>Who helps us run the site</h2>
+        <ul><li>Supabase stores the listings, photos and videos, in Germany.</li><li>Vercel delivers the website.</li><li>Resend sends us an email when you sign up.</li><li>Google Fonts and OpenStreetMap supply lettering and maps, so they see your internet address when a page loads.</li></ul>
+        <p>Some of these are US companies. [Confirm how personal data sent outside the UK is protected.]</p>
+        <h2>Your rights</h2>
+        <p>You can ask to see, correct, move or delete your details, or object to how we use them. Email us and we'll reply within one month. If you're not happy, you can complain to the <a href="https://ico.org.uk/make-a-complaint/" target="_blank" rel="noopener">Information Commissioner's Office</a>.</p>
+        <p class="muted small">Last updated 28 December 2026.</p>
+      </div></section>`;
   }
 
   function work() {
@@ -516,13 +547,15 @@
     let html; known.clear(); document.getElementById("ld")?.remove(); document.title = "Hobble Business Index — find local businesses, makers & traders";
     if (!p0) html = home();
     else if (p0 === "search") html = search(params);
-    else if (p0 === "b" && p1) html = profile(decodeURIComponent(p1));
+    else if (p0 === "b" && p1) html = profile(decodeURIComponent(p1).replace(/^paperless-society$/, "hobble-tap"));
     else if (p0 === "l" && p1) html = listingPage(decodeURIComponent(p1));
     else if (p0 === "street" && p1) html = /^HBI-/i.test(p1) ? listingPage(decodeURIComponent(p1)) : profile(decodeURIComponent(p1)); /* the text version of a 3D address */
     else if (p0 === "my-shop") html = window.HBIMyShop.page(p1 ? decodeURIComponent(p1) : "", !p1);
     else if (p0 === "join") html = join(params);
     else if (p0 === "pricing") html = pricing();
     else if (p0 === "work") html = work();
+    else if (p0 === "privacy") html = privacy();
+    else if (p0 === "admin") html = window.HBIAdmin.page();
     else html = notFound();
 
     main.innerHTML = html;
@@ -533,6 +566,7 @@
     if (p0) main.focus({ preventScroll: true });
     if (!["b", "l", "street"].includes(p0) || !main.querySelector(".pro-hero, [data-listing]")) bind();
     fronts();
+    if (p0 === "admin") window.HBIAdmin.bind(main, params);
     if (p0 === "my-shop") window.HBIMyShop.bind(main, params);
     const feat = main.querySelector("[data-featured]"); if (feat) loadRatings(feat);
     reveal();
@@ -563,11 +597,11 @@
     const fb = main.querySelector("[data-follow]");
     if (fb) fb.addEventListener("click", () => {
       const on = S.toggleFollow(fb.dataset.follow);
-      fb.textContent = on ? "Following" : "Follow";
+      fb.textContent = on ? "Saved" : "Save";
       fb.setAttribute("aria-pressed", on);
       fb.classList.toggle("btn-accent", !on);
       fb.classList.toggle("btn-ghost", on);
-      toast(on ? "Following — updates will appear on their profile" : "Unfollowed");
+      toast(on ? "Saved on this device" : "Removed");
     });
 
     main.querySelectorAll("[data-share]").forEach((sb) => sb.addEventListener("click", async () => {

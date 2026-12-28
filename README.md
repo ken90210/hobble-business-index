@@ -83,3 +83,9 @@ Approving makes the business public through `hbi_members`. If it claims an exist
 - `#/street/<id>?in=1` opens straight inside a shop. `#/my-shop/<id>` lets anyone try photos and a welcome video on their own device, nothing is uploaded.
 - An approved business gets a private link: `select hbi.shop_link('HBI-000012');`. A new link replaces the old one. Files go to the `hbi-shop-photos` and `hbi-shop-video` buckets through the `hbi-shop` edge function, records are in `hbi.shop_media`.
 - To take something down: `delete from hbi.shop_media where path = '...'`, then remove the file in Supabase Storage.
+
+## Approvals and alerts
+
+- `#/admin` lists sign-ups. Sign in with a link emailed to the team inbox (one use, 15 minutes, then 30 days on that device). Approve, turn down, take off the site, or make an owner's private link.
+- The `hbi-admin` edge function does the work and sends an email for every new sign-up (trigger `hbi_signup_alert`). The inbox is `HBI_ALERT_TO`, or `ORDER_ALERT_TO`, in the Supabase function secrets.
+- The privacy page is a draft: fill in the [brackets] before publishing.

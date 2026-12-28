@@ -514,3 +514,8 @@ h1, h2 { text-wrap: balance; }
 .my-shop [hidden], .street-door[hidden] { display: none !important; }
 @media (min-width: 900px) and (max-width: 1320px) { .shop-bar, .street-panel { bottom: 60px; } }
 .hours { margin: .8rem 0; } .hours ul { list-style: none; margin: .3rem 0; padding: 0; } .hours p { margin: 0; }
+
+.admin { display: grid; gap: 1rem; max-width: 760px; } .admin > * { justify-self: stretch; } .admin > .btn { justify-self: start; }
+.admin-card h3 { margin: .2rem 0 .6rem; font-size: 1.3rem; overflow-wrap: anywhere; } .admin-card p { margin: 0 0 .35rem; overflow-wrap: anywhere; } .admin-card .my-actions { margin-top: .9rem; }
+.prose { max-width: 760px; } .prose h2 { margin: 1.8rem 0 .5rem; font-size: 1.3rem; } .prose p, .prose ul { margin: 0 0 .8rem; line-height: 1.6; } .prose .note { margin: 0; } .prose ul { padding-left: 1.2rem; } .prose a { color: var(--link); }
+.plan-now { margin-bottom: 2.5rem; } .plan-now .ticks { margin: 1rem 0 1.4rem; } .site-footer a[href="#/privacy"] { display: inline-flex; align-items: center; min-height: 44px; }
