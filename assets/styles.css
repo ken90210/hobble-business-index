@@ -519,3 +519,9 @@ h1, h2 { text-wrap: balance; }
 .admin-card h3 { margin: .2rem 0 .6rem; font-size: 1.3rem; overflow-wrap: anywhere; } .admin-card p { margin: 0 0 .35rem; overflow-wrap: anywhere; } .admin-card .my-actions { margin-top: .9rem; }
 .prose { max-width: 760px; } .prose h2 { margin: 1.8rem 0 .5rem; font-size: 1.3rem; } .prose p, .prose ul { margin: 0 0 .8rem; line-height: 1.6; } .prose .note { margin: 0; } .prose ul { padding-left: 1.2rem; } .prose a { color: var(--link); }
 .plan-now { margin-bottom: 2.5rem; } .plan-now .ticks { margin: 1rem 0 1.4rem; } .site-footer a[href="#/privacy"] { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* Sign up from a business card */
+.card-scan { background: #f7f7f8; border-radius: 14px; padding: 1.1rem; } .card-scan h2 { font-size: 1.25rem; margin: 0 0 .25rem; } .card-scan p { margin: 0 0 .8rem; } .card-scan #card-private { margin: .6rem 0 0; } .card-says { margin: .7rem 0 0 !important; font-weight: 500; } .card-says:empty { display: none; }
+.card-scan.busy .pick { opacity: .55; pointer-events: none; }
+.field .from-card { background: #fff8e1; border-color: #d9a400; }
+@media (max-width: 899px) { .join { display: flex; flex-direction: column; } .join > form { order: 1; } .join > .preview-wrap { order: 2; position: static; } }

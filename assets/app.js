@@ -421,11 +421,12 @@
         <div class="wrap">
           <p class="eyebrow">List your business</p>
           <h1>Get on the index</h1>
-          <p class="lede">Shops, trades, artists, independents — registered company or not, you belong here. Fill this in and watch your profile build as you type.</p>
+          <p class="lede">Shops, trades, artists, independents — registered company or not, you belong here. Take a photo of your business card, or fill in the form yourself.</p>
         </div>
       </section>
       <section class="wrap section join">
         <form class="card pad form" data-join data-claim="${esc(params.get("claim") || "")}" novalidate>
+          ${window.HBICard.html()}
           <p class="note" data-claim-note hidden></p>
           <div class="field"><label for="f-name">Business name *</label><input id="f-name" name="name" required maxlength="80" /></div>
           <div class="row">
@@ -655,7 +656,7 @@
       preview.querySelector(".reveal")?.classList.add("in"); fronts();
     };
     f.addEventListener("input", update);
-    update();
+    update(); window.HBICard.bind(main, f);
     if (f.dataset.claim) S.getListing(f.dataset.claim).then((l) => {
       if (!l || !f.isConnected) return;
       f.name.value = l.name; f.area.value = [l.source === "OpenStreetMap" ? l.address : l.local_authority, l.postcode || l.area_code].filter(Boolean).join(", "); if (l.phone) f.phone.value = l.phone; if (l.website) f.website.value = l.website; f.category.value = l.source === "OpenStreetMap" ? l.category : /hotel/i.test(l.category) ? "leisure" : /shop/i.test(l.category) ? "shops" : "food";

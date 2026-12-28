@@ -89,3 +89,8 @@ Approving makes the business public through `hbi_members`. If it claims an exist
 - `#/admin` lists sign-ups. Sign in with a link emailed to the team inbox (one use, 15 minutes, then 30 days on that device). Approve, turn down, take off the site, or make an owner's private link.
 - The `hbi-admin` edge function does the work and sends an email for every new sign-up (trigger `hbi_signup_alert`). The inbox is `HBI_ALERT_TO`, or `ORDER_ALERT_TO`, in the Supabase function secrets.
 - The privacy page is drafted on the `privacy-page` branch: fill in the [brackets], have it checked, then publish.
+
+## Sign up from a business card
+
+- `assets/card.js` reads a photo of a card on the person's own device and fills in empty boxes on the sign-up form. The photo is never uploaded.
+- Text is read by Tesseract.js (Apache 2.0) and QR codes by jsQR (Apache 2.0), both in `assets/vendor/`. They're only downloaded when somebody uses the button.
