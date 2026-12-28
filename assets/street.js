@@ -299,8 +299,9 @@ export function createStreet(root, { leave }) {
       list = list.slice(0, PER_STREET);
       if (live) {
         try {
-          const r = await S.searchDirectory({ q: p.q, place: p.place, cat: p.cat, limit: PER_STREET, offset });
+          const r = await S.searchDirectory({ q: p.q, place: p.place, cat: p.cat, limit: PER_STREET, offset, guess: true });
           if (my !== token) return;
+          if (r.better) { const n = new URLSearchParams(r.better); if (p.cat) n.set("cat", p.cat); location.replace(`#/search?${n}`); return; }
           const take = r.rows.slice(0, PER_STREET - list.length);
           total = Math.min(r.total, 2000); offset += take.length; list = list.concat(take.map(listing)); more = offset < total;
         } catch (e) { failed = true; }

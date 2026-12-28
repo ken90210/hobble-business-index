@@ -211,14 +211,14 @@
   const place = (l) => [l.address.replace(/,\s*LONDON$/i, ""), l.postcode].filter(Boolean).join(", ");
   function listingCard(l) {
     return `
-      <article class="card biz-card reveal" data-id="${esc(l.hobble_id)}">
+      <article class="card biz-card reveal" data-id="${esc(l.hobble_id)}" ${l.hygiene_rating === undefined ? "" : `data-rated="1"`}>
         <a class="card-link" href="#/l/${esc(l.hobble_id)}" aria-label="View ${esc(l.name)}"></a>
         ${front(keep("l:" + l.hobble_id, forFront(l)))}
         <div class="biz-body">
           <p class="biz-cat">${icon(/hotel/i.test(l.subcategory) ? "leisure" : /shop|supermarket/i.test(l.subcategory) && !/sandwich/i.test(l.subcategory) ? "shops" : "food")} ${esc(l.subcategory)}</p>
           <h3>${esc(l.name)}</h3>
           <p class="biz-where">${icon("pin")} ${esc(place(l))}</p>
-          <p class="hygiene" data-hygiene></p>
+          <p class="hygiene" data-hygiene>${l.hygiene_rating === undefined ? "" : hygieneHtml(S.rating(l))}</p>
           ${l.claimed ? `<div class="badges"><span class="badge badge-hire">Verified by owner</span></div>` : ""}
           <div class="card-actions">
             <a href="${esc(S.mapsUrl(l))}" target="_blank" rel="noopener">${icon("route")} Directions</a>
@@ -244,13 +244,14 @@
     const more = sec.querySelector("[data-dir-more]");
     const offset = append ? grid.children.length : 0;
     try {
-      let { rows, total } = await S.searchDirectory({ q: sec.dataset.q, place: sec.dataset.place, cat: sec.dataset.cat, offset });
+      let { rows, total, better, understood } = await S.searchDirectory({ q: sec.dataset.q, place: sec.dataset.place, cat: sec.dataset.cat, offset, guess: true });
       if (!sec.isConnected) return;
+      if (better) { const p = new URLSearchParams(better); if (sec.dataset.cat) p.set("cat", sec.dataset.cat); location.replace(`#/search?${p}`); return; }
       grid.insertAdjacentHTML("beforeend", rows.map(listingCard).join(""));
       count.textContent = total > 2000
-        ? "2,000+ places found. Add an area or postcode to narrow it down."
+        ? `2,000+ ${understood || "places"} found. Add an area or postcode to narrow it down.`
         : total
-          ? `${total.toLocaleString("en-GB")} ${total === 1 ? "place" : "places"} found`
+          ? total === 1 ? "1 place found" : `${total.toLocaleString("en-GB")} ${understood || "places"} found`
           : "Nothing found. Try another word or a wider area.";
       if (total > 2000) total = 2000;
       more.hidden = grid.children.length >= total;

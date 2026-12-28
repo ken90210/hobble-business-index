@@ -45,7 +45,6 @@
 
   /* Plain-English search: "coffee in SW10", "somewhere to eat near Camden". */
   const POSTCODE = /\b([A-Z]{1,2}\d[A-Z\d]?)(?:\s*(\d[A-Z]{2}))?$/i;
-  const SAME = [[/^(somewhere|places?|where) to (eat|have (dinner|lunch))$|^(food|dinner|lunch)$/i, "restaurant"], [/^(somewhere|places?|where) to stay$|^(b ?& ?b|bnb|bed and breakfast|accommodation|rooms?)s?$/i, "hotel"], [/^(somewhere|places?|where) to drink$|^(boozer|pint|drinks?)s?$/i, "pub"], [/^(corner shop|newsagent|off[- ]licen[cs]e|grocer(y|ies)|groceries)s?$/i, "convenience"], [/^(take ?-?away)s?$/i, "takeaway"], [/^chipp(y|ies)$/i, "fish"], [/^(pub|bar|hotel|restaurant|supermarket|caf[eé])s$/i, "$1"]];
   function understand(q, place) {
     q = String(q || "").trim().replace(/[?!.]+$/, "").replace(/^(please\s+)?(find( me)?|show me|i('m| am) looking for|looking for|i (need|want)|where can i (get|find))\s+/i, "").replace(/^(an?|some|the (best|nearest))\s+/i, "");
     place = String(place || "").trim();
@@ -54,7 +53,6 @@
       if (m && !/^me$/i.test(m[2])) { q = m[1]; place = m[2]; }
       else { const p = q.match(POSTCODE); if (p) { place = p[0].toUpperCase(); q = q.slice(0, p.index).trim(); } }
     }
-    for (const [re, to] of SAME) if (re.test(q)) { q = q.replace(re, to); break; }
     return { q: q.trim(), place: place.replace(/^the\s+/i, "") };
   }
 
@@ -135,9 +133,20 @@
     claimOf: (id) => members.find((m) => m.claims === id),
 
     /* ---- Live directory (Supabase: hbi.listings, read-only, public data) ---- */
-    async searchDirectory({ q = "", place = "", cat = "", limit = 24, offset = 0 } = {}) {
-      const rows = await rpc("hbi_search", { p_q: q, p_place: place, p_cat: cat, p_limit: limit, p_offset: offset });
-      return { rows, total: rows.length ? Number(rows[0].total) : 0 };
+    /* hbi_find understands everyday words ("coffee", "chippy", "drinks"). The word lists live in hbi.search_words and hbi.search_topics. */
+    async searchDirectory({ q = "", place = "", cat = "", limit = 24, offset = 0, guess = false } = {}) {
+      const find = (a, b) => rpc("hbi_find", { p_q: a, p_place: b, p_cat: cat, p_limit: limit, p_offset: offset });
+      const rows = await find(q, place), total = rows.length ? Number(rows[0].total) : 0, words = q.trim().split(/\s+/);
+      let better = null;
+      /* "pizza camden": if hardly anything matches, try the last word or two as the place. */
+      if (guess && !place && !offset && total < 3 && words.length > 1) {
+        for (const n of [2, 1]) {
+          if (words.length <= n || better) continue;
+          const a = words.slice(0, -n).join(" "), b = words.slice(-n).join(" "), r = await find(a, b);
+          if (r.length && Number(r[0].total) > total) better = { q: a, place: b };
+        }
+      }
+      return { rows, total, better, understood: rows.length ? rows[0].understood || "" : "" };
     },
     getListing(id) {
       if (!kept.has(id)) kept.set(id, rpc("hbi_listing", { p_id: id }).then((rows) => rows[0] || null).catch((e) => { kept.delete(id); throw e; }));
