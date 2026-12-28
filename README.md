@@ -70,6 +70,13 @@ Approving makes the business public through `hbi_members`. If it claims an exist
 4. Stripe subscriptions once the billing period and plan inclusions are confirmed
 5. Later, as separate modules: HBI Work (CV upload, hiring flags, AI matching), and hand-offs to Creator, Creative Side Media and Paperless Society
 
+## Businesses from OpenStreetMap
+
+- `assets/data/openstreetmap-kensington-chelsea.json` holds 2,111 businesses the food directory doesn't cover, plus contact details for 671 it does. `assets/places.js` loads and searches it; `assets/store.js` joins it to the live directory. Nothing was added to the database.
+- Licence: ODbL. Keep the credit in the footer and on each listing, keep the list downloadable, and keep it apart from sign-ups.
+- IDs look like `HBI-N123` (from the OpenStreetMap id), so links stay the same when the list is refreshed.
+- Not done yet: linking a sign-up to one of these IDs. The sign-up is saved with the name and address instead.
+
 ## Walk-in shops
 
 - `assets/street.js` walks the way you face. Shops are solid; you go in through the door. The shop you're at gets a real room from `assets/interior.js` (furniture is an illustration by business type, photos and video only ever come from the owner).

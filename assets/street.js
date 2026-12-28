@@ -4,7 +4,7 @@ import * as THREE from "./vendor/three.module.min.js";
 import { buildRoom, ROOM } from "./interior.js";
 
 const S = window.HBIStore;
-const PER_STREET = 20, GAP = 6.05, EYE = 1.72, FRONT = 6.1, DIRECTORY_CATS = ["", "food", "shops", "leisure"];
+const PER_STREET = 20, GAP = 6.05, EYE = 1.72, FRONT = 6.1, DIRECTORY_CATS = ["", "shops", "trades", "food", "health", "artists", "professional", "automotive", "leisure", "general"];
 const calmQuery = matchMedia("(prefers-reduced-motion: reduce)");
 const TV = /AFT|SMART-?TV|SmartTV|GoogleTV|Android TV|Tizen|Web0S|webOS|BRAVIA/i.test(navigator.userAgent) || /[?&]tv=1/.test(location.search);
 
@@ -24,14 +24,12 @@ function member(b) {
 }
 function listing(l) {
   const addr = String(l.address || "").replace(/,\s*LONDON$/i, "");
-  return { id: l.hobble_id, name: l.name, kind: l.subcategory || "", where: l.local_authority || "", line: [addr, l.postcode].filter(Boolean).join(", "), address: addr, postcode: l.postcode, lat: l.lat, lng: l.lng,
+  return { id: l.hobble_id, name: l.name, kind: l.subcategory || "", where: l.local_authority || "", line: [addr, l.postcode || l.area_code].filter(Boolean).join(", "), address: addr, postcode: l.postcode, lat: l.lat, lng: l.lng,
     href: `#/l/${l.hobble_id}`, hiring: false, badge: l.claimed ? "Verified by owner" : "" };
 }
 /* The business on its own road, with its real neighbours: odd house numbers on the left, even on the right. */
 async function realStreet(l) {
-  const [out, inn] = String(l.postcode || "").split(/\s+/);
-  let rows = [];
-  if (inn) rows = (await S.searchDirectory({ place: `${out} ${inn[0]}`, limit: 50 })).rows;
+  const out = l.postcode ? String(l.postcode).split(/\s+/)[0] : l.area_code || "", rows = await S.neighbours(l);
   const road = String(l.street || "").trim(), me = listing(l);
   const num = (a) => { const m = String(a).replace(/\b(flat|unit|floor|shop)\s*\w+/gi, "").match(/(\d+)/); return m ? +m[1] : null; };
   const far = (r) => (r.lat && l.lat ? Math.hypot(r.lat - l.lat, (r.lng - l.lng) * 0.62) * 111000 : 9e5);
@@ -319,7 +317,7 @@ export function createStreet(root, { leave }) {
           if (my !== token) return;
           if (r.better) { const n = new URLSearchParams(r.better); if (p.cat) n.set("cat", p.cat); location.replace(`#/search?${n}`); return; }
           const take = r.rows.slice(0, PER_STREET - list.length);
-          total = Math.min(r.total, 2000); offset += take.length; list = list.concat(take.map(listing)); more = offset < total;
+          total = r.named ? r.kind || r.total : Math.min(r.total, 2000); offset += take.length; list = list.concat(take.map(listing)); more = offset < total;
         } catch (e) { failed = true; }
       }
     }
@@ -461,7 +459,7 @@ export function createStreet(root, { leave }) {
     const b = shops[live], g = liveInfo, tel = String(g.phone || "").replace(/[^\d+]/g, ""), n = (g.stock || []).length;
     $("[data-s-name]").textContent = b.name; $("[data-s-kind]").textContent = b.kind || "";
     const link = (k, href) => { const a = $(`[data-s-${k}]`); a.hidden = !href; if (href) a.href = href; };
-    link("call", tel && `tel:${tel}`); link("web", g.website); link("map", b.postcode ? S.mapsUrl(b) : "");
+    link("call", tel && `tel:${tel}`); link("web", g.website); link("map", b.address || b.postcode ? S.mapsUrl({ ...b, local_authority: b.where }) : "");
     $("[data-s-products]").hidden = !n; $("[data-s-products]").textContent = `Products (${n})`;
     const page = $("[data-s-page]"); page.href = b.href; page.classList.toggle("btn-accent", !g.website && !tel); page.classList.toggle("btn-ghost", !!(g.website || tel));
     const own = $("[data-s-own]"); own.hidden = !!b.badge && !g.mine; own.href = `#/my-shop/${encodeURIComponent(b.id)}`; own.textContent = g.mine ? "Change photos and video" : "Is this your shop? Try your own photos";
@@ -482,7 +480,7 @@ export function createStreet(root, { leave }) {
     $("[data-p-kind]").textContent = [b.kind, b.where].filter(Boolean).join(" · ");
     $("[data-p-line]").textContent = b.line;
     $("[data-p-badge]").textContent = [b.hiring ? "Hiring" : "", b.badge].filter(Boolean).join(" · ");
-    const go = $("[data-p-map]"); go.hidden = !b.postcode; if (b.postcode) go.href = S.mapsUrl(b);
+    const go = $("[data-p-map]"); go.hidden = !(b.address || b.postcode); if (!go.hidden) go.href = S.mapsUrl({ ...b, local_authority: b.where });
     const rate = $("[data-p-rating]"); rate.textContent = "";
     if (/^HBI-/.test(b.id)) S.getListing(b.id).then((l) => { if (shops[current] === b && l) { const q = S.rating(l); rate.textContent = q ? q.short : ""; } }).catch(() => {});
     panel.hidden = false; root.classList.add("has-panel");

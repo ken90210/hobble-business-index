@@ -513,3 +513,4 @@ h1, h2 { text-wrap: balance; }
 .my-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .my-shop [hidden], .street-door[hidden] { display: none !important; }
 @media (min-width: 900px) and (max-width: 1320px) { .shop-bar, .street-panel { bottom: 60px; } }
+.hours { margin: .8rem 0; } .hours ul { list-style: none; margin: .3rem 0; padding: 0; } .hours p { margin: 0; }

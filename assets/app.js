@@ -163,8 +163,8 @@
       </section>`;
   }
 
-  const TYPES = [["All", ""], ["Restaurants &amp; cafés", "restaurant"], ["Takeaways", "takeaway"], ["Pubs &amp; bars", "pub"], ["Convenience", "convenience"], ["Supermarkets", "supermarket"], ["Hotels", "hotel"]];
-  const DIRECTORY_CATS = ["", "food", "shops", "leisure"];
+  const TYPES = [["All", ""], ["Restaurants &amp; cafés", "restaurant"], ["Takeaways", "takeaway"], ["Pubs &amp; bars", "pub"], ["Hair &amp; beauty", "hair and beauty"], ["Clothes", "clothes"], ["Gyms", "gym"], ["Convenience", "convenience"], ["Supermarkets", "supermarket"], ["Hotels", "hotel"]];
+  const DIRECTORY_CATS = ["", "shops", "trades", "food", "health", "artists", "professional", "automotive", "leisure", "general"], LOCAL_ONLY = ["trades", "health", "artists", "professional", "automotive", "general"]; /* types we only have for one borough so far */
 
   function search(params) {
     const q = params.get("q") || "";
@@ -183,8 +183,8 @@
           ${hiring ? "" : `<nav class="filters" aria-label="Type of place">${TYPES.map(([label, tq]) => { const p = new URLSearchParams(); if (tq) p.set("q", tq); if (place) p.set("place", place); const on = q === tq && !cat; return `<a class="filter" href="#/search${p.toString() ? "?" + esc(p.toString()) : ""}" ${on ? 'aria-current="true"' : ""}>${label}</a>`; }).join("")}</nav>`}
         </div>
       </section>
-      ${q && S.isTrade(q) && !hiring ? `
-      <section class="wrap note-wrap"><p class="note">The UK directory covers food, drink, shops and hotels today. Trades, fitness, beauty and other services appear here as they join. <a href="#/join">List yours</a></p></section>` : ""}
+      ${showDirectory && LOCAL_ONLY.includes(cat) ? `
+      <section class="wrap note-wrap"><p class="note">${esc(c.name)} covers Kensington and Chelsea so far, with more areas to come. <a href="#/join">List your business</a> wherever you are.</p></section>` : ""}
       ${results.length ? `
       <section class="wrap section">
         <div class="section-head"><h2>HBI members</h2></div>
@@ -192,7 +192,7 @@
       </section>` : ""}
       ${showDirectory ? `
       <section class="wrap section" data-directory data-q="${esc(q)}" data-place="${esc(place)}" data-cat="${esc(cat)}">
-        <div class="section-head"><h2>Across the UK</h2><button class="btn btn-ghost btn-sm" type="button" data-walk-street>${icon("street")} See these as a street</button></div>
+        <div class="section-head"><h2>${LOCAL_ONLY.includes(cat) ? "In Kensington and Chelsea" : "Across the UK"}</h2><button class="btn btn-ghost btn-sm" type="button" data-walk-street>${icon("street")} See these as a street</button></div>
         <p class="muted" aria-live="polite" data-dir-count>Searching…</p>
         <div class="grid" data-dir-grid></div>
         <div class="center"><button class="btn btn-ghost" data-dir-more hidden>Show more</button></div>
@@ -208,20 +208,22 @@
       </section>` : ""}`;
   }
 
-  const place = (l) => [l.address.replace(/,\s*LONDON$/i, ""), l.postcode].filter(Boolean).join(", ");
+  const place = (l) => [l.address.replace(/,\s*LONDON$/i, ""), l.postcode || l.area_code || (l.address ? "" : l.local_authority)].filter(Boolean).join(", ");
+  const catOf = (l) => (l.source === "OpenStreetMap" ? l.category : /hotel/i.test(l.subcategory) ? "leisure" : /shop|supermarket/i.test(l.subcategory) && !/sandwich/i.test(l.subcategory) ? "shops" : "food");
   function listingCard(l) {
     return `
       <article class="card biz-card reveal" data-id="${esc(l.hobble_id)}" ${l.hygiene_rating === undefined ? "" : `data-rated="1"`}>
         <a class="card-link" href="#/l/${esc(l.hobble_id)}" aria-label="View ${esc(l.name)}"></a>
         ${front(keep("l:" + l.hobble_id, forFront(l)))}
         <div class="biz-body">
-          <p class="biz-cat">${icon(/hotel/i.test(l.subcategory) ? "leisure" : /shop|supermarket/i.test(l.subcategory) && !/sandwich/i.test(l.subcategory) ? "shops" : "food")} ${esc(l.subcategory)}</p>
+          <p class="biz-cat">${icon(catOf(l))} ${esc(l.subcategory)}</p>
           <h3>${esc(l.name)}</h3>
           <p class="biz-where">${icon("pin")} ${esc(place(l))}</p>
           <p class="hygiene" data-hygiene>${l.hygiene_rating === undefined ? "" : hygieneHtml(S.rating(l))}</p>
           ${l.claimed ? `<div class="badges"><span class="badge badge-hire">Verified by owner</span></div>` : ""}
           <div class="card-actions">
             <a href="${esc(S.mapsUrl(l))}" target="_blank" rel="noopener">${icon("route")} Directions</a>
+            ${safeUrl(l.website) ? `<a href="${esc(safeUrl(l.website))}" target="_blank" rel="noopener">${icon("web")} Website</a>` : ""}
             <a href="#/street/${esc(l.hobble_id)}">${icon("street")} On the street</a>
           </div>
         </div>
@@ -244,7 +246,7 @@
     const more = sec.querySelector("[data-dir-more]");
     const offset = append ? grid.children.length : 0;
     try {
-      let { rows, total, better, understood } = await S.searchDirectory({ q: sec.dataset.q, place: sec.dataset.place, cat: sec.dataset.cat, offset, guess: true });
+      let { rows, total, better, understood, named, kind } = await S.searchDirectory({ q: sec.dataset.q, place: sec.dataset.place, cat: sec.dataset.cat, offset, guess: true });
       if (!sec.isConnected) return;
       if (better) { const p = new URLSearchParams(better); if (sec.dataset.cat) p.set("cat", sec.dataset.cat); location.replace(`#/search?${p}`); return; }
       grid.insertAdjacentHTML("beforeend", rows.map(listingCard).join(""));
@@ -252,8 +254,9 @@
         ? `2,000+ ${understood || "places"} found. Add an area or postcode to narrow it down.`
         : total
           ? total === 1 ? "1 place found" : `${total.toLocaleString("en-GB")} ${understood || "places"} found`
-          : "Nothing found. Try another word or a wider area.";
-      if (total > 2000) total = 2000;
+          : understood ? `No ${understood} found there yet. Outside Kensington and Chelsea, HBI only lists food, drink, food shops and hotels so far.` : "Nothing found. Try another word or a wider area.";
+      if (named) count.textContent = `${kind ? `${kind.toLocaleString("en-GB")} ${understood} found in Kensington and Chelsea` : `No ${understood} here yet. We cover Kensington and Chelsea so far`}, plus ${named > 2000 ? "2,000+" : named.toLocaleString("en-GB")} food and drink ${named === 1 ? "place" : "places"} with a similar name.`;
+      if (total > 2000 && !named) total = 2000; else if (named > 2000) total = kind + 2000;
       more.hidden = grid.children.length >= total;
       fronts(); loadRatings(grid);
       reveal();
@@ -275,11 +278,11 @@
       if (!box.isConnected) return;
       const own = l && S.claimOf(l.hobble_id);
       if (!l) { box.innerHTML = `<div class="wrap section"><div class="empty"><h1>${failed ? "We couldn't load this business" : "Not on the index"}</h1><p>${failed ? "Please check your connection and try again." : "We couldn't find that business."}</p><a class="btn btn-accent" href="#/search">Back to search</a></div></div>`; return; }
-      document.title = `${l.name}, ${l.postcode || l.local_authority} | Hobble Business Index`;
+      document.title = `${l.name}, ${l.postcode || l.area_code || l.local_authority} | Hobble Business Index`;
       const where = [l.street && !/^\d/.test(l.street) ? `on ${l.street}` : "", l.local_authority ? `in ${l.local_authority}` : ""].filter(Boolean).join(" ");
       box.innerHTML = profilePage({ id: l.hobble_id, name: l.name, kind: l.subcategory, front: forFront(l), hash: `#/l/${l.hobble_id}`, area: l.local_authority, address: place(l), postcode: l.postcode, lat: l.lat, lng: l.lng,
-        about: (own && own.about) || `${l.name} is listed as a ${String(l.subcategory).toLowerCase()} ${where}.`, rating: S.rating(l), claimed: l.claimed, listing: l,
-        tagline: own && own.tagline, services: (own && own.services) || [], hiring: own && own.hiring, website: own && safeUrl(own.website), phone: own && own.phone, socials: own ? own.socials.split(/[\s,]+/).map(safeUrl).filter(Boolean) : [] });
+        about: (own && own.about) || `${l.name} is listed under “${l.subcategory}” ${where}.`, rating: S.rating(l), claimed: l.claimed, listing: l,
+        tagline: own && own.tagline, services: (own && own.services) || [], hiring: own && own.hiring, website: (own && safeUrl(own.website)) || safeUrl(l.website), phone: (own && own.phone) || l.phone, hours: S.hours(l.opening_hours), socials: own ? own.socials.split(/[\s,]+/).map(safeUrl).filter(Boolean) : [] });
       if (own && own.tap) S.tapProfile(own.tap).then(showTap).catch(() => {});
       afterProfile(l);
     });
@@ -296,10 +299,11 @@
       website: safeUrl(b.website), email: b.email, phone: b.phone, socials: (b.socials || "").split(/[\s,]+/).map(safeUrl).filter(Boolean), tap: b.tap });
   }
 
+  const OSM = `<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>`;
   /* One page for every business, from one record. Gaps are shown as gaps, never filled with made-up details. */
   function profilePage(b) {
     const following = S.isFollowing(b.id), back = window.HBIReturn && window.HBIReturn.id === b.id, map = b.lat ? `https://www.openstreetmap.org/?mlat=${b.lat}&mlon=${b.lng}#map=18/${b.lat}/${b.lng}` : "";
-    const maps = b.postcode ? S.mapsUrl({ name: b.name, address: b.listing.address, postcode: b.postcode }) : "", tel = String(b.phone || "").replace(/\s+/g, "");
+    const maps = b.listing ? S.mapsUrl({ name: b.name, address: b.listing.address, postcode: b.postcode, local_authority: b.area }) : "", tel = String(b.phone || "").replace(/\s+/g, "");
     const near = b.lat ? MARKETS.map((m) => [...m, metres(b.lat, b.lng, m[2], m[3])]).sort((x, y) => x[4] - y[4])[0] : null, market = near && near[4] < 2500 ? near : null;
     const facts = [["Name and what it does", true], ["Address", !!b.address], ["Place on the map", !!b.lat], ["Website or social links", !!(b.website || b.socials.length)], ["Phone or email", !!(b.phone || b.email)], ["Services", b.services.length > 0], ["Photos", false], ["Verified by the owner", !!b.claimed]];
     const have = facts.filter((f) => f[1]).length, claim = b.member ? "#/join" : `#/join?claim=${encodeURIComponent(b.id)}`;
@@ -344,6 +348,7 @@
             <h2>${b.address ? "Find it" : "Get in touch"}</h2>
             ${b.lat ? `<iframe class="map" title="Map showing ${esc(b.name)}" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${b.lng - .0035}%2C${b.lat - .0018}%2C${b.lng + .0035}%2C${b.lat + .0018}&layer=mapnik&marker=${b.lat}%2C${b.lng}"></iframe>` : ""}
             ${b.address ? `<p>${esc(b.address)}</p>` : ""}
+            ${b.hours ? `<div class="hours"><b>Opening hours</b><ul>${b.hours.map((h) => `<li>${esc(h)}</li>`).join("")}</ul><p class="muted small">From OpenStreetMap. Check with the business before you travel.</p></div>` : ""}
             ${map ? `<p><a class="link-arrow" href="${map}" target="_blank" rel="noopener">Open the full map</a></p>` : ""}
             ${b.website || b.email || b.phone || b.socials.length ? `<ul class="contact">
               ${b.website ? `<li><a href="${esc(b.website)}" target="_blank" rel="noopener">${icon("web")} Website</a></li>` : ""}
@@ -369,24 +374,23 @@
           </div>
         </div>
       </section>
-      ${b.postcode ? `<section class="wrap section" data-near hidden><div class="section-head"><h2>Next door and nearby</h2></div><div class="grid" data-near-grid></div></section>` : ""}
-      ${b.listing ? `<p class="wrap muted small">Listing based on Food Standards Agency open data (Open Government Licence v3.0), updated ${esc(b.listing.source_extract_date || "")}.</p>` : ""}`;
+      ${b.lat ? `<section class="wrap section" data-near hidden><div class="section-head"><h2>Next door and nearby</h2></div><div class="grid" data-near-grid></div></section>` : ""}
+      ${b.listing ? `<p class="wrap muted small">${b.listing.source === "OpenStreetMap" ? `Listing from OpenStreetMap${b.listing.checked ? `, last checked by a volunteer in ${new Date(b.listing.checked).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}` : ""}. It may be out of date. ${OSM}` : `Listing based on Food Standards Agency open data (Open Government Licence v3.0), updated ${esc(b.listing.source_extract_date || "")}.${b.listing.contact_source ? ` Contact details from OpenStreetMap. ${OSM}` : ""}`}</p>` : ""}`;
   }
 
   /* Everything that can wait until the page is showing. */
   async function afterProfile(l, m) {
     bind(); fronts(); reveal();
     const ld = document.createElement("script"); ld.type = "application/ld+json"; ld.id = "ld";
-    const d = { "@context": "https://schema.org", "@type": l ? (/pub/i.test(l.subcategory) ? "BarOrPub" : /hotel/i.test(l.subcategory) ? "LodgingBusiness" : /restaurant|takeaway/i.test(l.subcategory) ? "FoodEstablishment" : "Store") : "LocalBusiness", name: (l || m).name, url: SITE + (l ? `#/l/${l.hobble_id}` : `#/b/${m.slug}`) };
+    const d = { "@context": "https://schema.org", "@type": l ? (/pub/i.test(l.subcategory) ? "BarOrPub" : /hotel/i.test(l.subcategory) ? "LodgingBusiness" : /restaurant|takeaway/i.test(l.subcategory) ? "FoodEstablishment" : ({ health: "HealthAndBeautyBusiness", professional: "ProfessionalService", automotive: "AutomotiveBusiness", trades: "LocalBusiness", leisure: "EntertainmentBusiness", general: "LocalBusiness" }[l.category] || "Store")) : "LocalBusiness", name: (l || m).name, url: SITE + (l ? `#/l/${l.hobble_id}` : `#/b/${m.slug}`) };
     if (l) { d.identifier = l.hobble_id; d.address = { "@type": "PostalAddress", streetAddress: l.address, postalCode: l.postcode || undefined, addressRegion: l.region || undefined, addressCountry: "GB" }; if (l.lat) d.geo = { "@type": "GeoCoordinates", latitude: l.lat, longitude: l.lng }; }
     else { if (m.email) d.email = m.email; if (m.phone) d.telephone = m.phone; if (m.website) d.sameAs = safeUrl(m.website); }
     if (!(m && m.sample)) { document.getElementById("ld")?.remove(); ld.textContent = JSON.stringify(d); document.head.append(ld); }
     if (m && m.tap) S.tapProfile(m.tap).then(showTap).catch(() => {});
     const sec = main.querySelector("[data-near]");
-    if (l && sec && l.postcode) {
+    if (l && sec && l.lat) {
       try {
-        const [o, i] = l.postcode.split(/\s+/); if (!i) return;
-        const { rows } = await S.searchDirectory({ place: `${o} ${i[0]}`, limit: 50 });
+        const rows = await S.neighbours(l);
         const nearby = rows.filter((r) => r.hobble_id !== l.hobble_id && (!l.lat || r.lat)).sort((x, y) => metres(x.lat, x.lng, l.lat, l.lng) - metres(y.lat, y.lng, l.lat, l.lng)).slice(0, 3);
         if (!nearby.length || !sec.isConnected) return;
         sec.querySelector("[data-near-grid]").innerHTML = nearby.map(listingCard).join(""); sec.hidden = false; fronts(); loadRatings(sec); reveal();
@@ -629,7 +633,7 @@
       website: f.website.value.trim(),
       socials: f.socials.value.trim(),
       tap: f.tap.value.trim().replace(/^.*\//, "").toLowerCase(),
-      claims: f.dataset.claim || "", declared: f.declared.checked,
+      claims: /^HBI-\d+$/.test(f.dataset.claim || "") ? f.dataset.claim : "", declared: f.declared.checked,
       hiring: f.hiring.checked,
       type: (S.category(f.category.value) || {}).name || ""
     };
@@ -648,7 +652,7 @@
     update();
     if (f.dataset.claim) S.getListing(f.dataset.claim).then((l) => {
       if (!l || !f.isConnected) return;
-      f.name.value = l.name; f.area.value = [l.local_authority, l.postcode].filter(Boolean).join(", "); f.category.value = /hotel/i.test(l.category) ? "leisure" : /shop/i.test(l.category) ? "shops" : "food";
+      f.name.value = l.name; f.area.value = [l.source === "OpenStreetMap" ? l.address : l.local_authority, l.postcode || l.area_code].filter(Boolean).join(", "); if (l.phone) f.phone.value = l.phone; if (l.website) f.website.value = l.website; f.category.value = l.source === "OpenStreetMap" ? l.category : /hotel/i.test(l.category) ? "leisure" : /shop/i.test(l.category) ? "shops" : "food";
       const n = main.querySelector("[data-claim-note]"); n.hidden = false; n.textContent = `Claiming ${l.name} (${l.hobble_id}). We've filled in what we already know.`; update();
     }).catch(() => {});
 

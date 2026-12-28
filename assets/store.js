@@ -68,13 +68,26 @@
     if (/awaiting/i.test(v)) return { label: "Awaiting inspection", short: "Food hygiene: awaiting inspection", date: "" };
     return null;
   }
-  const kept = new Map();
+  const kept = new Map(), sizes = new Map();
 
   window.HBIStore = {
     understand, rating,
     featured: () => window.HBI_FEATURED, area: () => window.HBI_AREA,
-    isTrade: (q) => /\b(plumb|electric|build|plaster|paint|decorat|roof|clean|garden|locksmith|carpent|handym|gym|fitness|trainer|barber|hair|salon|nail|beauty|tattoo|mechanic|garage|account|solicitor|dentist|florist)/i.test(q),
-    mapsUrl: (l) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([l.name, l.address, l.postcode].filter(Boolean).join(", "))}`,
+inArea: (p) => /kensington|chelsea|notting|earl|holland park|portobello|knightsbridge|\b(sw3|sw5|sw7|sw10|w8|w10|w11|w14)\b/i.test(p),
+    /* "Mo-Sa 10:00-18:00; Su off" in plain English, or nothing if it's too complicated to be sure. */
+    hours(h) {
+      const D = { Mo: "Mon", Tu: "Tue", We: "Wed", Th: "Thu", Fr: "Fri", Sa: "Sat", Su: "Sun" }, out = [];
+      if (/^24\/7$/.test(String(h || "").trim())) return ["Open 24 hours"];
+      h = String(h || "").replace(/(\d\d|off), ?(?=(?:Mo|Tu|We|Th|Fr|Sa|Su|PH)\b)/g, "$1; ");
+      for (const part of h.split(";").map((x) => x.trim()).filter(Boolean)) {
+        if (/^PH( off| closed)?$/i.test(part)) continue;
+        const m = part.match(/^((?:Mo|Tu|We|Th|Fr|Sa|Su)(?:[-,] ?(?:Mo|Tu|We|Th|Fr|Sa|Su))*)(?:,PH)? (off|closed|\d\d?:\d\d ?- ?\d\d?:\d\d(?:, ?\d\d?:\d\d ?- ?\d\d?:\d\d)*)$/i) || part.match(/^()(\d\d?:\d\d ?- ?\d\d?:\d\d)$/);
+        if (!m) return null;
+        out.push(`${m[1] ? m[1].replace(/Mo|Tu|We|Th|Fr|Sa|Su/g, (d) => D[d]).replace(/-/g, " to ").replace(/, ?/g, ", ") : "Every day"}: ${/off|closed/i.test(m[2]) ? "closed" : m[2].replace(/ ?- ?/g, " to ").replace(/, ?/g, ", ")}`);
+      }
+      return out.length ? out : null;
+    },
+    mapsUrl: (l) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([l.name, l.address, l.postcode || l.local_authority].filter(Boolean).join(", "))}`,
     /* A published Hobble Tap page from the same shared database, or null. */
     async tapProfile(slug) { return slug ? rpc("get_public_profile", { p_slug: slug }) : null; },
     categories: () => window.HBI_CATEGORIES,
@@ -140,6 +153,7 @@
       if (ready) await ready.catch(() => {});
       const m = members.find((x) => x.claims === id || x.slug === id) || window.HBI_SEED.find((x) => x.slug === id), out = { website: "", phone: "", stock: [], video: "" };
       if (m) { out.phone = m.phone || ""; const w = String(m.website || ""); out.website = /^https?:\/\//i.test(w) ? w : ""; }
+      if (/^HBI-/i.test(id)) { const l = await window.HBIStore.getListing(id).catch(() => null); if (l) { out.phone = out.phone || l.phone || ""; out.website = out.website || l.website || ""; } }
       const t = trials.get(id);
       if (t) return { ...out, stock: t.stock, video: t.video, mine: true };
       if (m && m.ref) for (const r of await rpc("hbi_shop_media", { p_refs: [m.ref] })) { if (r.kind === "video") out.video = mediaUrl(r); else out.stock.push({ src: mediaUrl(r), title: r.title || "", price: r.price || "" }); }
@@ -162,22 +176,47 @@
     /* ---- Live directory (Supabase: hbi.listings, read-only, public data) ---- */
     /* hbi_find understands everyday words ("coffee", "chippy", "drinks"). The word lists live in hbi.search_words and hbi.search_topics. */
     async searchDirectory({ q = "", place = "", cat = "", limit = 24, offset = 0, guess = false } = {}) {
-      const find = (a, b) => rpc("hbi_find", { p_q: a, p_place: b, p_cat: cat, p_limit: limit, p_offset: offset });
-      const rows = await find(q, place), total = rows.length ? Number(rows[0].total) : 0, words = q.trim().split(/\s+/);
+      const P = window.HBIPlaces; await P.load().catch(() => {});
+      const FSA = ["", "food", "shops", "leisure"].includes(cat); /* the food directory has no other types */
+      /* Two directories shown as one list: types only OpenStreetMap knows (hairdressers, gyms) come first, otherwise they take turns. */
+      const find = async (a, b) => {
+        const mine = P.find(a, b, cat), L = mine.rows.length, key = [a, b, cat].join("|");
+        const ro = !L ? offset : mine.typed || offset >= 2 * L ? Math.max(0, offset - L) : Math.floor(offset / 2);
+        const got = FSA ? await rpc("hbi_find", { p_q: a, p_place: b, p_cat: cat, p_limit: limit, p_offset: ro }) : [];
+        got.forEach((x) => { const c = P.contact(x.hobble_id); if (c) { x.phone = c[0]; x.website = c[1]; } });
+        const R = got.length ? Number(got[0].total) : sizes.get(key) || 0; sizes.set(key, R);
+        const rows = [], m = Math.min(L, R);
+        for (let i = offset; i < offset + limit && i < L + R; i++) {
+          const mineTurn = mine.typed ? i < L : i < 2 * m ? i % 2 === 0 : L > R, at = mine.typed ? (i < L ? i : i - L) : i < 2 * m ? i >> 1 : i - m;
+          const row = mineTurn ? mine.rows[at] : got[at - ro]; if (row) rows.push(row);
+        }
+        const known = (got.length && got[0].understood) || "";
+        /* "bank" also turns up pubs called The Bank: count those separately, so the total is honest. */
+        return { rows, total: L + R, label: mine.typed ? mine.label : known, named: mine.typed && !known ? R : 0, first: L };
+      };
+      const first = await find(q, place), total = first.total, words = q.trim().split(/\s+/);
       let better = null;
       /* "pizza camden": see whether the last word or two is really a place, and switch only when that finds at least three times as many (so "Thai Square" stays a name). */
-      const topic = rows.length ? rows[0].understood : "";
-      if (guess && !place && !offset && (total < 3 || topic) && words.length > 1) {
+      if (guess && !place && !offset && (total < 3 || first.label) && words.length > 1) {
         for (const n of [2, 1]) {
           if (words.length <= n || better) continue;
           const a = words.slice(0, -n).join(" "), b = words.slice(-n).join(" "), r = await find(a, b);
-          if (r.length && Number(r[0].total) > total * 3) better = { q: a, place: b };
+          if ((first.label && r.label ? r.first > (first.first || 0) * 3 || (!r.first && !first.first && r.total > total * 3) : r.total > total * 3) || (r.total && r.label && !first.label)) better = { q: a, place: b };
         }
       }
-      return { rows, total, better, understood: rows.length ? rows[0].understood || "" : "" };
+      return { rows: first.rows, total, better, understood: first.label, named: first.named, kind: first.first };
+    },
+    /* The nearest businesses on the same road, from both directories. */
+    async neighbours(l) {
+      const P = window.HBIPlaces, [out, inn] = String(l.postcode || l.near_postcode || "").split(/\s+/); let rows = [];
+      if (inn) { const ask = (o) => rpc("hbi_find", { p_q: "", p_place: `${out} ${inn[0]}`, p_cat: "", p_limit: 50, p_offset: o }); rows = await ask(0); if (rows.length === 50 && Number(rows[0].total) > 50) rows = rows.concat(await ask(50)); }
+      await P.load().catch(() => {});
+      return rows.concat(l.lat ? P.near(l.lat, l.lng, 600) : []).filter((r) => r.hobble_id !== l.hobble_id);
     },
     getListing(id) {
-      if (!kept.has(id)) kept.set(id, rpc("hbi_listing", { p_id: id }).then((rows) => rows[0] || null).catch((e) => { kept.delete(id); throw e; }));
+      const P = window.HBIPlaces;
+      if (!kept.has(id)) kept.set(id, (P.isPlace(id) ? P.load().then(() => P.get(id)) : Promise.all([rpc("hbi_listing", { p_id: id }), P.load().catch(() => {})]).then(([rows]) => { const l = rows[0] || null, c = l && P.contact(id); return c ? { ...l, phone: c[0], website: c[1], opening_hours: c[2], contact_checked: c[3], contact_source: "OpenStreetMap" } : l; }))
+        .catch((e) => { kept.delete(id); throw e; }));
       return kept.get(id);
     },
 
