@@ -88,4 +88,4 @@ Approving makes the business public through `hbi_members`. If it claims an exist
 
 - `#/admin` lists sign-ups. Sign in with a link emailed to the team inbox (one use, 15 minutes, then 30 days on that device). Approve, turn down, take off the site, or make an owner's private link.
 - The `hbi-admin` edge function does the work and sends an email for every new sign-up (trigger `hbi_signup_alert`). The inbox is `HBI_ALERT_TO`, or `ORDER_ALERT_TO`, in the Supabase function secrets.
-- The privacy page is a draft: fill in the [brackets] before publishing.
+- The privacy page is drafted on the `privacy-page` branch: fill in the [brackets], have it checked, then publish.

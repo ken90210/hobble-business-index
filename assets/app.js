@@ -447,7 +447,7 @@
           <div class="hp" aria-hidden="true"><label>Leave this empty<input name="company_url" tabindex="-1" autocomplete="off" /></label></div>
           <p class="form-error" data-error role="alert"></p>
           <button class="btn btn-accent btn-block" type="submit">Send my listing</button>
-          <p class="muted small">We check each listing before it goes public. Everything except your email will then show on your page. <a href="#/privacy">How we use your details, and how to change or delete them</a>.</p>
+          <p class="muted small">We check each listing before it goes public. Everything except your email will then show on your page. To change or delete your details, email <a href="mailto:globalhobble@gmail.com">globalhobble@gmail.com</a>.</p>
         </form>
         <div class="preview-wrap">
           <p class="eyebrow">Live preview</p>
@@ -490,33 +490,6 @@
       </section>`;
   }
 
-  /* DRAFT. The parts in [brackets] need Ken's answers, and somebody qualified should check it before it goes live. */
-  function privacy() {
-    return `
-      <section class="page-head"><div class="wrap"><h1>Privacy</h1><p class="lede">What we collect, why, and how to change or delete it.</p></div></section>
-      <section class="wrap section"><div class="prose card pad">
-        <p class="note"><b>Draft.</b> The parts in [brackets] still need filling in, and this needs checking by someone qualified.</p>
-        <h2>Who we are</h2>
-        <p>Hobble Business Index is run by [legal name of the business or person], [postal address]. Email <a href="mailto:globalhobble@gmail.com">globalhobble@gmail.com</a>. ICO registration: [number, if you need one].</p>
-        <h2>If you list a business</h2>
-        <p>We keep what you type into the form: business name, type, location, description, services, email, phone, website and social links. If you add them, we also keep your photos, prices and welcome video.</p>
-        <ul><li><b>Public:</b> everything except your email address, once we've approved your listing.</li><li><b>Private:</b> your email. We use it to run your listing and to contact you about it. We don't sell it.</li></ul>
-        <p>Our reason in law for using it is [providing the listing you asked for / our legitimate interest in running a business directory]. We keep it while your listing is live and for [12 months] afterwards.</p>
-        <p>We shrink photos on your phone before they're uploaded, which also removes the location hidden inside them. Only film people who have agreed to be seen.</p>
-        <h2>If your business is already listed</h2>
-        <p>We use public records: food hygiene ratings from the Food Standards Agency, and shops and contact details from OpenStreetMap. To correct or remove a listing, email us its name and address.</p>
-        <h2>If you're just looking</h2>
-        <p>You don't need an account. We don't use advertising or tracking cookies. Your browser remembers a few choices on your own device: text or 3D view, businesses you've saved, and your private shop link if you have one.</p>
-        <p>If you tap “Use my location”, your position goes to postcodes.io, a free service, to find your postcode. We don't keep it.</p>
-        <h2>Who helps us run the site</h2>
-        <ul><li>Supabase stores the listings, photos and videos, in Germany.</li><li>Vercel delivers the website.</li><li>Resend sends us an email when you sign up.</li><li>Google Fonts and OpenStreetMap supply lettering and maps, so they see your internet address when a page loads.</li></ul>
-        <p>Some of these are US companies. [Confirm how personal data sent outside the UK is protected.]</p>
-        <h2>Your rights</h2>
-        <p>You can ask to see, correct, move or delete your details, or object to how we use them. Email us and we'll reply within one month. If you're not happy, you can complain to the <a href="https://ico.org.uk/make-a-complaint/" target="_blank" rel="noopener">Information Commissioner's Office</a>.</p>
-        <p class="muted small">Last updated 28 December 2026.</p>
-      </div></section>`;
-  }
-
   function work() {
     return `
       <section class="page-head">
@@ -554,7 +527,6 @@
     else if (p0 === "join") html = join(params);
     else if (p0 === "pricing") html = pricing();
     else if (p0 === "work") html = work();
-    else if (p0 === "privacy") html = privacy();
     else if (p0 === "admin") html = window.HBIAdmin.page();
     else html = notFound();
 
