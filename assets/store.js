@@ -39,6 +39,12 @@
 
   const trials = new Map(); let ready = null; /* photos tried out on this device only, never uploaded */
   const mediaUrl = (r) => `${SUPABASE_URL}/storage/v1/object/public/hbi-shop-${r.kind === "video" ? "video" : "photos"}/${r.path}`;
+  /* What an owner has shown us of the real place: a shopfront photo, an inside photo and the shop's own colours. */
+  const looks = new Map(), HEX3 = /^#[0-9a-f]{6}(,#[0-9a-f]{6}){2}$/i;
+  function looksOf(id) {
+    const t = trials.get(id); if (t) return { front: t.front || "", inside: t.inside || "", look: HEX3.test(t.look) ? t.look : "", mine: true };
+    const m = members.find((x) => x.claims === id || x.slug === id); return (m && looks.get(m.ref)) || { front: "", inside: "", look: "" };
+  }
   let members = []; /* approved sign-ups, from the shared database */
   function all() {
     const local = read(KEYS.listings, []);
@@ -144,21 +150,23 @@ inArea: (p) => /kensington|chelsea|notting|earl|holland park|portobello|knightsb
     async fetchMembers() {
       const rows = await rpc("hbi_members", {});
       members = rows.map((m) => ({ ref: m.ref_no, slug: `${slugify(m.name)}-${m.ref_no}`, name: m.name, category: m.category, type: (window.HBIStore.category(m.category) || {}).name || "", area: m.area, tagline: m.tagline || "", about: m.about || "", services: m.services || [], website: m.website || "", phone: m.phone || "", socials: m.socials || "", tap: m.tap || "", hiring: m.hiring, claims: m.claims || "" }));
+      if (members.length) for (const r of await rpc("hbi_shop_looks", {}).catch(() => [])) { const o = looks.get(r.ref_no) || { front: "", inside: "", look: "" }; o[r.kind] = mediaUrl(r); if (r.kind === "front" && HEX3.test(r.look)) o.look = r.look; looks.set(r.ref_no, o); }
       const P = window.HBIPlaces, own = members.filter((m) => P.isPlace(m.claims));
       if (own.length) await P.load().then(() => own.forEach((m) => { const p = P.get(m.claims); if (p) p.claimed = true; })).catch(() => {});
       return members.length;
     },
     /* ---- 3D shops: what an owner has added (photos, prices, a welcome video) ---- */
+    looks: looksOf,
     trial: (id) => trials.get(id) || null,
     setTrial: (id, data) => { trials.set(id, data); },
     async shopInfo(id) {
       if (ready) await ready.catch(() => {});
-      const m = members.find((x) => x.claims === id || x.slug === id) || window.HBI_SEED.find((x) => x.slug === id), out = { website: "", phone: "", stock: [], video: "" };
+      const m = members.find((x) => x.claims === id || x.slug === id) || window.HBI_SEED.find((x) => x.slug === id), out = { website: "", phone: "", stock: [], video: "", inside: looksOf(id).inside };
       if (m) { out.phone = m.phone || ""; const w = String(m.website || ""); out.website = /^https?:\/\//i.test(w) ? w : ""; }
       if (/^HBI-/i.test(id)) { const l = await window.HBIStore.getListing(id).catch(() => null); if (l) { out.phone = out.phone || l.phone || ""; out.website = out.website || l.website || ""; } }
       const t = trials.get(id);
-      if (t) return { ...out, stock: t.stock, video: t.video, mine: true };
-      if (m && m.ref) for (const r of await rpc("hbi_shop_media", { p_refs: [m.ref] })) { if (r.kind === "video") out.video = mediaUrl(r); else out.stock.push({ src: mediaUrl(r), title: r.title || "", price: r.price || "" }); }
+      if (t) return { ...out, stock: t.stock || [], video: t.video || "", mine: true };
+      if (m && m.ref) for (const r of await rpc("hbi_shop_media", { p_refs: [m.ref] })) { if (r.kind === "video") out.video = mediaUrl(r); else if (r.kind === "photo") out.stock.push({ src: mediaUrl(r), title: r.title || "", price: r.price || "" }); }
       return out;
     },
     mediaUrl: (r) => mediaUrl(r),

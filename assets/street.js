@@ -230,7 +230,7 @@ export function createStreet(root, { leave }) {
 
   function build(list, plate, code) {
     clear(); world = new THREE.Group(); scene.add(world); targets = []; bySide = [[], []];
-    list.forEach((b, i) => { b.look = b.look || F.look(b); if (b.side === undefined) { b.side = i % 2; b.slot = Math.floor(i / 2); } });
+    list.forEach((b, i) => { b.look = F.look(b); if (b.side === undefined) { b.side = i % 2; b.slot = Math.floor(i / 2); } });
     const rows = Math.max(1, ...list.map((b) => b.slot + 1)), kit = streetKit = new Kit(), at = signs(list), I = new THREE.Matrix4();
     signMap = new THREE.MeshBasicMaterial({ map: at.map, vertexColors: true });
     end = -(rows - 1) * GAP; const z0 = 24, z1 = end - 60, len = z0 - z1, mid = (z0 + z1) / 2, put = (mat, g, m, c, uv) => kit.add(mat, g, m, c, uv);
@@ -419,7 +419,7 @@ export function createStreet(root, { leave }) {
     const got = await S.shopInfo(b.id).catch(() => ({}));
     if (my !== roomToken) return;
     liveInfo = got;
-    if ((got.stock && got.stock.length) || got.video) { world.remove(room.group); room.dispose(); setRoom(b, i, got); if (inside) arrive(); }
+    if ((got.stock && got.stock.length) || got.video || got.inside) { world.remove(room.group); room.dispose(); setRoom(b, i, got); if (inside) arrive(); }
     if (inside) fillBar();
   }
   function setRoom(b, i, got) {
@@ -479,6 +479,7 @@ export function createStreet(root, { leave }) {
     $("[data-p-name]").textContent = b.name;
     $("[data-p-kind]").textContent = [b.kind, b.where].filter(Boolean).join(" · ");
     $("[data-p-line]").textContent = b.line;
+    { const pic = $("[data-p-photo]"), src = S.looks(b.id).front; pic.hidden = !src; if (src) { pic.src = src; pic.alt = `Photo of ${b.name} from the street`; } else pic.removeAttribute("src"); }
     $("[data-p-badge]").textContent = [b.hiring ? "Hiring" : "", b.badge].filter(Boolean).join(" · ");
     const go = $("[data-p-map]"); go.hidden = !(b.address || b.postcode); if (!go.hidden) go.href = S.mapsUrl({ ...b, local_authority: b.where });
     const rate = $("[data-p-rating]"); rate.textContent = "";
@@ -650,7 +651,7 @@ export function createStreet(root, { leave }) {
         const e = 1 - Math.exp(-dt * rate); for (const k in to) pos[k] += (to[k] - pos[k]) * e;
         if (queue.length && Math.hypot(to.x - pos.x, to.z - pos.z) < 0.45) { const n = queue.shift(); if (n.a !== undefined) n.a = turnTo(n.a); Object.assign(to, n); }
         /* No greeting to watch? Then face the wall of products instead. */
-        else if (arriving && inside && !queue.length && Math.hypot(to.x - pos.x, to.z - pos.z) < 0.3) { arriving = false; if (!liveInfo.video && (liveInfo.stock || []).length) { const o = spot(live, doorX(live) * 0.72, -2.6, (shops[live].look.flip ? -1 : 1) * 1.35); to.a = turnTo(o.a); to.x = o.x; to.z = o.z; rate = 2.6; } }
+        else if (arriving && inside && !queue.length && Math.hypot(to.x - pos.x, to.z - pos.z) < 0.3) { arriving = false; if (!liveInfo.video && ((liveInfo.stock || []).length || liveInfo.inside)) { const o = spot(live, doorX(live) * 0.72, -2.6, (shops[live].look.flip ? -1 : 1) * 1.35); to.a = turnTo(o.a); to.x = o.x; to.z = o.z; rate = 2.6; } }
       }
       rig.position.set(pos.x, pos.y + (calm() ? 0 : Math.sin(bob * 4.2) * 0.022 * Math.min(1, Math.abs(speed) / 2)), pos.z); rig.rotation.y = 0; cam.position.set(0, 0, 0); cam.rotation.set(pos.p, pos.a, 0);
     }

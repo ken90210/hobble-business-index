@@ -127,7 +127,15 @@ export function buildRoom(b, info) {
     if (i < 3) { const x = -s * .72 + (i - 1) * 1.22; const o = mesh(.72, .87, mat, x, 1.32, -.36, 0); o.userData.window = true; put("m", BOX, M(x, 1.32, -.39, .78, .93, .035), "#1d1a18"); put("m", BOX, M(x, .78, -.5, .05, .3, .05), "#7a5433"); }
   });
   if (photos) put("m", BOX, M(-s * .72, .62, -.42, 3.9, .05, .5), "#e9dcc3");
-  else mesh(1.7, .85, lettering([[["clinic", "office", "salon", "fitness", "hotel", "local"].includes(kind) ? "Photos" : "Products", .32, 84, "800"], ["The owner hasn't added photos yet", .7, 44]], 1.7, .85, "#ffffff", "#171717"), wallX, 1.95, -2.7, face, { empty: true });
+  else if (!info.inside) mesh(1.7, .85, lettering([[["clinic", "office", "salon", "fitness", "hotel", "local"].includes(kind) ? "Photos" : "Products", .32, 84, "800"], ["The owner hasn't added photos yet", .7, 44]], 1.7, .85, "#ffffff", "#171717"), wallX, 1.95, -2.7, face, { empty: true });
+
+  /* A photo of the real inside, large: on the main wall if there's no stock yet, otherwise on the wall by the door (smaller, in the corner, when both walls are full). */
+  if (info.inside) {
+    const full = photos > 8, A = photos ? 1 : -1, w = full ? .86 : 2.3, h = full ? .6 : 1.45, z = full ? -5.12 : -2.7, y = full ? 2.32 : 1.95;
+    const c = paint(full ? 512 : 1024, full ? 357 : 646, (x) => { x.fillStyle = "#e7e2da"; x.fillRect(0, 0, 1024, 646); }), t = tex(c), img = new Image(); img.crossOrigin = "anonymous";
+    img.onload = () => { const x = c.getContext("2d"), k = Math.max(c.width / img.naturalWidth, c.height / img.naturalHeight), a = c.width / k, e = c.height / k; x.drawImage(img, (img.naturalWidth - a) / 2, (img.naturalHeight - e) / 2, a, e, 0, 0, c.width, c.height); t.needsUpdate = true; };
+    img.src = info.inside; mesh(w, h, new THREE.MeshBasicMaterial({ map: t, toneMapped: false }), -A * wallX, y, z, -A * face); put("m", BOX, M(-A * wallX + A * s * .03, y, z, .05, h + .1, w + .1), L.fascia === "#efe5cd" ? "#1d1a18" : L.fascia);
+  }
 
   const sx = s * 1.95, sz = -5.52; let screen;
   if (info.video) {

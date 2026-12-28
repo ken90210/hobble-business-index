@@ -34,7 +34,19 @@ window.HBIFront = (function () {
     return "office";
   }
 
+  /* An owner's own colours replace the ones we'd have picked. Lettering that can't be read is swapped for cream or near-black. */
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const lum = (h) => { const [r, g, b] = rgb(h).map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+  const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const readable = (f, ink) => contrast(f, ink) >= 3 ? ink : contrast(f, "#fff6e0") >= contrast(f, "#1d1a18") ? "#fff6e0" : "#1d1a18";
+  const bricky = (h) => { const [r, g, b] = rgb(h), hi = Math.max(r, g, b), lo = Math.min(r, g, b); return hi === r && b === lo && hi - lo > 26 && hi < 205; };
+  const photoOf = (b) => (b.id && window.HBIStore ? window.HBIStore.looks(b.id) : { front: "", look: "" });
+
   function look(b) {
+    const L = guessLook(b), own = b.colours || photoOf(b).look; if (!own) return L;
+    const [f, w, ink] = own.toLowerCase().split(","); return { ...L, fascia: f, wall: { brick: bricky(w), c: w }, ink: readable(f, ink) };
+  }
+  function guessLook(b) {
     const h = hash(b.name), r = rng(h), pick = (a) => a[Math.floor(r() * a.length)];
     const wall = WALLS[(h >>> 9) % WALLS.length], f = FASCIA[(h >>> 17) % FASCIA.length], kind = kindOf(b);
     return { h, kind, wall, fascia: f[0], ink: f[1], font: Math.floor(r() * FONTS.length), floors: r() < 0.35 ? 3 : 2, awning: kind === "pub" || kind === "office" ? 0 : Math.floor(r() * 3),
@@ -147,15 +159,50 @@ window.HBIFront = (function () {
     x.restore();
   }
 
+  /* Work out the shop's colours from a photo. It's a first guess: the owner can put it right by tapping the photo. */
+  function coloursFrom(img) {
+    const W = 96, H = Math.max(24, Math.round(96 * img.height / img.width)), c = canvas(W, H), x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, W, H);
+    const d = x.getImageData(0, 0, W, H).data, px = [], lin = (v) => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, q = (t) => t > .008856 ? Math.cbrt(t) : 7.787 * t + .1379;
+    for (let i = 0; i < W * H; i++) { const r = lin(d[i * 4]), g = lin(d[i * 4 + 1]), b = lin(d[i * 4 + 2]), X = q((.4124 * r + .3576 * g + .1805 * b) / .9505), Y = q(.2126 * r + .7152 * g + .0722 * b), Z = q((.0193 * r + .1192 * g + .9505 * b) / 1.089); px.push([116 * Y - 16, 500 * (X - Y), 200 * (Y - Z), (i % W) / W, Math.floor(i / W) / H, d[i * 4], d[i * 4 + 1], d[i * 4 + 2]]); }
+    const r = rng(5), dist = (a, b) => (a[0] - b[0]) ** 2 * .6 + (a[1] - b[1]) ** 2 * 1.6 + (a[2] - b[2]) ** 2 * 1.6; let K = [px[px.length >> 1]];
+    while (K.length < 9) { const ds = px.map((p) => Math.min(...K.map((k) => dist(p, k)))), sum = ds.reduce((a, b) => a + b, 0); let t = r() * sum, i = 0; while (i < ds.length - 1 && (t -= ds[i]) > 0) i++; K.push(px[i]); }
+    let G; for (let n = 0; n < 9; n++) { G = K.map(() => []); px.forEach((p) => { let m = 0, best = Infinity; K.forEach((k, i) => { const e = dist(p, k); if (e < best) { best = e; m = i; } }); G[m].push(p); }); K = K.map((k, i) => G[i].length ? [0, 1, 2].map((j) => G[i].reduce((s, p) => s + p[j], 0) / G[i].length) : k); }
+    const hex = (g) => { const s = [5, 6, 7].map((j) => { const v = g.map((p) => p[j]).sort((a, b) => a - b); return v[v.length >> 1]; }); return "#" + s.map((v) => v.toString(16).padStart(2, "0")).join(""); };
+    const all = G.map((g, i) => ({ g, k: K[i] })).filter((o) => o.g.length > px.length * .015).map((o) => {
+      const [L, a, b] = o.k, C = Math.hypot(a, b), hue = (Math.atan2(b, a) * 180 / Math.PI + 360) % 360;
+      const zone = (y0, y1, x0 = .06, x1 = .94) => o.g.filter((p) => p[4] >= y0 && p[4] < y1 && p[3] > x0 && p[3] < x1).length / px.length, sky = L > 60 && hue > 200 && hue < 300 || L > 88, glow = hue > 48 && hue < 100;
+      return { ...o, L, C, front: zone(.25, .85) * (.12 + (Math.min(C, 60) / 34) ** 1.6) * (sky ? .1 : 1) * (glow ? .35 : 1) * (L < 7 ? .25 : L < 14 && C < 8 ? .55 : 1) * (C < 7 && L > 30 ? .4 : 1), wall: zone(0, .42) * (hue > 100 && hue < 330 && C > 12 ? .4 : 1) * (sky ? .08 : 1) * (L < 14 ? .2 : 1) };
+    });
+    const f = all.slice().sort((a, b) => b.front - a.front)[0], w = all.filter((o) => o !== f && dist(o.k, f.k) > 180).sort((a, b) => b.wall - a.wall)[0], fc = hex(f.g);
+    return [fc, w && w.wall > .01 ? hex(w.g) : "#b48e62", contrast(fc, "#ffe2b0") >= 3 ? "#ffe2b0" : "#1d1a18"].join(",");
+  }
+
+  /* A real photo, in the same frame every shop gets: its sign above, its colours round the edge. */
+  function drawPhoto(c, b, img) {
+    const L = look(b), W = c.width, H = c.height, x = c.getContext("2d"), top = Math.round(H * .2), e = Math.max(4, Math.round(H * .024)), w = W - 2 * e, h = H - top - e, k = Math.max(w / img.naturalWidth, h / img.naturalHeight), sw = w / k, sh = h / k;
+    x.fillStyle = L.fascia; x.fillRect(0, 0, W, H); x.imageSmoothingQuality = "high";
+    x.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) * .55, sw, sh, e, top, w, h);
+    sign(x, L, b.name, 0, 0, W, top); x.fillStyle = "rgba(0,0,0,.28)"; x.fillRect(e, top, w, Math.max(2, H * .01)); x.fillStyle = L.ink; x.globalAlpha = .55; x.fillRect(0, top - Math.max(1, H * .006), W, Math.max(1, H * .006)); x.globalAlpha = 1;
+  }
+
   /* Draw canvases marked data-front once they scroll near the screen. */
   let io;
   const waiting = new WeakMap();
-  function paint(el) { const f = waiting.get(el); if (f) { waiting.delete(el); el.width = Number(el.dataset.w) || 640; el.height = Number(el.dataset.h) || 300; draw(el, f, el.dataset.front === "crop"); el.classList.add("drawn"); } }
+  async function paint(el) {
+    const f = waiting.get(el); if (!f) return; waiting.delete(el);
+    const src = el.dataset.front === "crop" ? photoOf(f).front : "";
+    if (src) try {
+      const img = new Image(); img.crossOrigin = "anonymous"; img.src = src; await img.decode();
+      const d = Math.min(2, window.devicePixelRatio || 1); el.width = Math.round((el.clientWidth || 640) * d); el.height = Math.round((el.clientHeight || 300) * d);
+      drawPhoto(el, f, img); el.classList.add("drawn", "photo"); el.removeAttribute("aria-hidden"); el.setAttribute("role", "img"); el.setAttribute("aria-label", `Photo of ${f.name} from the street`); return;
+    } catch (e) { /* the photo wouldn't open: show the drawing */ }
+    el.width = Number(el.dataset.w) || 640; el.height = Number(el.dataset.h) || 300; draw(el, f, el.dataset.front === "crop"); el.classList.add("drawn");
+  }
   const fonts = () => Promise.all(FONTS.map((f) => document.fonts.load(f.replace("100px", "40px")).catch(() => {})));
   function mount(el, b) {
     waiting.set(el, b);
     if (!io && "IntersectionObserver" in window) io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { io.unobserve(e.target); fonts().then(() => paint(e.target)); } }), { rootMargin: "200px" });
     io ? io.observe(el) : fonts().then(() => paint(el));
   }
-  return { look, hash, rng, brick, interior, sign, monogram, draw, mount, fonts, KINDS: ["pub", "hotel", "takeaway", "cafe", "restaurant", "market", "grocer", "fitness", "trade", "maker", "local", "office", "salon", "boutique", "clinic", "home", "gallery", "florist", "laundry", "garage", "store"] };
+  return { coloursFrom, readable, look, hash, rng, brick, interior, sign, monogram, draw, mount, fonts, KINDS: ["pub", "hotel", "takeaway", "cafe", "restaurant", "market", "grocer", "fitness", "trade", "maker", "local", "office", "salon", "boutique", "clinic", "home", "gallery", "florist", "laundry", "garage", "store"] };
 })();

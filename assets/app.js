@@ -40,7 +40,7 @@
   const front = (key, crop = true, w = 640, h = 300) => `<canvas class="front" data-front="${crop ? "crop" : "full"}" data-w="${w}" data-h="${h}" data-key="${esc(key)}" aria-hidden="true"></canvas>`;
   const known = new Map(); /* businesses on the page, so their shopfronts can be drawn */
   const keep = (key, b) => { known.set(key, b); return key; };
-  const forFront = (l) => ({ name: l.name, kind: l.subcategory || l.type || "", category: l.category || "", tags: l.tags || [] });
+  const forFront = (l) => ({ id: l.hobble_id || l.slug, name: l.name, kind: l.subcategory || l.type || "", category: l.category || "", tags: l.tags || [] });
   function logo(b, size = "") {
     return `<span class="logo ${size}" style="--h:${hue(b.name)}" aria-hidden="true">${esc(initials(b.name))}</span>`;
   }
@@ -302,10 +302,10 @@
   const OSM = `<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>`;
   /* One page for every business, from one record. Gaps are shown as gaps, never filled with made-up details. */
   function profilePage(b) {
-    const following = S.isFollowing(b.id), back = window.HBIReturn && window.HBIReturn.id === b.id, map = b.lat ? `https://www.openstreetmap.org/?mlat=${b.lat}&mlon=${b.lng}#map=18/${b.lat}/${b.lng}` : "";
+    const seen = S.looks(b.id), following = S.isFollowing(b.id), back = window.HBIReturn && window.HBIReturn.id === b.id, map = b.lat ? `https://www.openstreetmap.org/?mlat=${b.lat}&mlon=${b.lng}#map=18/${b.lat}/${b.lng}` : "";
     const maps = b.listing ? S.mapsUrl({ name: b.name, address: b.listing.address, postcode: b.postcode, local_authority: b.area }) : "", tel = String(b.phone || "").replace(/\s+/g, "");
     const near = b.lat ? MARKETS.map((m) => [...m, metres(b.lat, b.lng, m[2], m[3])]).sort((x, y) => x[4] - y[4])[0] : null, market = near && near[4] < 2500 ? near : null;
-    const facts = [["Name and what it does", true], ["Address", !!b.address], ["Place on the map", !!b.lat], ["Website or social links", !!(b.website || b.socials.length)], ["Phone or email", !!(b.phone || b.email)], ["Services", b.services.length > 0], ["Photos", false], ["Verified by the owner", !!b.claimed]];
+    const facts = [["Name and what it does", true], ["Address", !!b.address], ["Place on the map", !!b.lat], ["Website or social links", !!(b.website || b.socials.length)], ["Phone or email", !!(b.phone || b.email)], ["Services", b.services.length > 0], ["Photos", !!(seen.front || seen.inside)], ["Verified by the owner", !!b.claimed]];
     const have = facts.filter((f) => f[1]).length, claim = b.member ? "#/join" : `#/join?claim=${encodeURIComponent(b.id)}`;
     return `
       <section class="pro-hero">
@@ -378,7 +378,14 @@
   }
 
   /* Everything that can wait until the page is showing. */
+  /* The owner's own pictures: the front, the inside, then what they sell. */
+  async function showPhotos(id, name) {
+    const seen = S.looks(id), got = await S.shopInfo(id).catch(() => null), box = main.querySelector("[data-photos]"); if (!box) return;
+    const list = [seen.front && { src: seen.front, title: "From the street" }, seen.inside && { src: seen.inside, title: "Inside" }, ...((got && got.stock) || [])].filter(Boolean); if (!list.length) return;
+    box.querySelector(".blank, .photos").outerHTML = `<div class="photos shots">${list.map((p) => `<figure><img src="${esc(p.src)}" alt="${esc(`${name}: ${p.title || "photo"}`)}" loading="lazy"><figcaption>${esc(p.title || "")}${p.price ? ` <b>${esc(p.price)}</b>` : ""}</figcaption></figure>`).join("")}</div><p class="muted small">${seen.mine ? "Only you can see these. They're on this device and nothing has been uploaded." : "Photos added by the business."}${seen.front ? "" : " The shopfront above is an illustration."}</p>`;
+  }
   async function afterProfile(l, m) {
+    showPhotos(l ? l.hobble_id : m.slug, (l || m).name);
     bind(); fronts(); reveal();
     const ld = document.createElement("script"); ld.type = "application/ld+json"; ld.id = "ld";
     const d = { "@context": "https://schema.org", "@type": l ? (/pub/i.test(l.subcategory) ? "BarOrPub" : /hotel/i.test(l.subcategory) ? "LodgingBusiness" : /restaurant|takeaway/i.test(l.subcategory) ? "FoodEstablishment" : ({ health: "HealthAndBeautyBusiness", professional: "ProfessionalService", automotive: "AutomotiveBusiness", trades: "LocalBusiness", leisure: "EntertainmentBusiness", general: "LocalBusiness" }[l.category] || "Store")) : "LocalBusiness", name: (l || m).name, url: SITE + (l ? `#/l/${l.hobble_id}` : `#/b/${m.slug}`) };
