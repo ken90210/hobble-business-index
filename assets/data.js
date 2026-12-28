@@ -1,7 +1,4 @@
-/* HBI seed data.
-   These are DRAFT sample profiles based on the founding examples in the HBI brief.
-   Descriptions are placeholders — replace with each business's real details
-   (and real contact info) once they've agreed to be listed. */
+/* HBI starting data: categories, the front-page businesses and pricing plans. */
 
 window.HBI_CATEGORIES = [
   { id: "shops",        name: "Shops & Retail",          blurb: "Independent shops, online sellers and local stores", icon: "🛍️" },
@@ -16,63 +13,33 @@ window.HBI_CATEGORIES = [
   { id: "general",      name: "General Business",        blurb: "Everything else that keeps a community going",       icon: "🏢" }
 ];
 
+/* Shown on the front page and the home street. Real businesses in Kensington and Chelsea,
+   copied from the live directory (hbi.listings). Opening one always reads the live record. */
+window.HBI_AREA = { name: "Kensington and Chelsea", total: 1488 };
+window.HBI_FEATURED = [
+  {"hobble_id": "HBI-333455", "name": "Electric Diner", "subcategory": "Restaurant / Café", "address": "191B Portobello Road", "postcode": "W11 2ED", "local_authority": "Kensington and Chelsea", "claimed": false},
+  {"hobble_id": "HBI-334403", "name": "Chelsea Potter", "subcategory": "Pub / Bar / Club", "address": "119 King's Road", "postcode": "SW3 4PL", "local_authority": "Kensington and Chelsea", "claimed": false},
+  {"hobble_id": "HBI-909418", "name": "London Cheesemongers", "subcategory": "Food & Convenience Shop", "address": "251 Pavilion Road", "postcode": "SW1X 0BP", "local_authority": "Kensington and Chelsea", "claimed": false},
+  {"hobble_id": "HBI-1646710", "name": "Hux Hotel", "subcategory": "Hotel / B&B", "address": "7-9 Kensington High Street", "postcode": "W8 5NP", "local_authority": "Kensington and Chelsea", "claimed": false},
+  {"hobble_id": "HBI-837782", "name": "Taqueria", "subcategory": "Restaurant / Café", "address": "141-145 Westbourne Grove", "postcode": "W11 2RS", "local_authority": "Kensington and Chelsea", "claimed": false},
+  {"hobble_id": "HBI-334183", "name": "The Elgin", "subcategory": "Pub / Bar / Club", "address": "96 Ladbroke Grove", "postcode": "W11 1PY", "local_authority": "Kensington and Chelsea", "claimed": false},
+  {"hobble_id": "HBI-922811", "name": "Cafe Colbert", "subcategory": "Restaurant / Café", "address": "50-52 Sloane Square", "postcode": "SW1W 8AX", "local_authority": "Kensington and Chelsea", "claimed": false},
+  {"hobble_id": "HBI-1210109", "name": "Notting Hill Fish Shop", "subcategory": "Food & Convenience Shop", "address": "Ground Floor, 287-289 Westbourne Grove", "postcode": "W11 2QA", "local_authority": "Kensington and Chelsea", "claimed": false},
+  {"hobble_id": "HBI-989202", "name": "Gelateria 3 Bis", "subcategory": "Takeaway / Sandwich Shop", "address": "178 Portobello Road", "postcode": "W11 2EB", "local_authority": "Kensington and Chelsea", "claimed": false},
+  {"hobble_id": "HBI-334884", "name": "Drayton Arms", "subcategory": "Pub / Bar / Club", "address": "153 Old Brompton Road", "postcode": "SW5 0LJ", "local_authority": "Kensington and Chelsea", "claimed": false},
+  {"hobble_id": "HBI-927582", "name": "Panella London", "subcategory": "Restaurant / Café", "address": "13-15 Golborne Road", "postcode": "W10 5NY", "local_authority": "Kensington and Chelsea", "claimed": false},
+  {"hobble_id": "HBI-334353", "name": "Ffiona", "subcategory": "Restaurant / Café", "address": "51 Kensington Church Street", "postcode": "W8 4BA", "local_authority": "Kensington and Chelsea", "claimed": false},
+  {"hobble_id": "HBI-1384584", "name": "The Lost Poet", "subcategory": "Hotel / B&B", "address": "6 Portobello Road", "postcode": "W11 3DG", "local_authority": "Kensington and Chelsea", "claimed": false},
+  {"hobble_id": "HBI-334862", "name": "Scalini", "subcategory": "Restaurant / Café", "address": "1-3 Walton Street", "postcode": "SW3 2JD", "local_authority": "Kensington and Chelsea", "claimed": false},
+  {"hobble_id": "HBI-1760585", "name": "Notting Hill Bakery", "subcategory": "Food & Convenience Shop", "address": "Ground Floor, 283 Westbourne Grove", "postcode": "W11 2QA", "local_authority": "Kensington and Chelsea", "claimed": false},
+  {"hobble_id": "HBI-1274410", "name": "Cafe Le Monde", "subcategory": "Restaurant / Café", "address": "56-56A Earl's Court Road", "postcode": "W8 6EJ", "local_authority": "Kensington and Chelsea", "claimed": false},
+  {"hobble_id": "HBI-334640", "name": "Duke of Wellington PH", "subcategory": "Pub / Bar / Club", "address": "179 Portobello Road", "postcode": "W11 2ED", "local_authority": "Kensington and Chelsea", "claimed": false},
+  {"hobble_id": "HBI-334457", "name": "Bosphorous Kebabs", "subcategory": "Takeaway / Sandwich Shop", "address": "59 Old Brompton Road", "postcode": "SW7 3JS", "local_authority": "Kensington and Chelsea", "claimed": false},
+  {"hobble_id": "HBI-1764231", "name": "Pocket Coffee", "subcategory": "Restaurant / Café", "address": "Ground Floor, 172 Kensington Church Street", "postcode": "W8 4BN", "local_authority": "Kensington and Chelsea", "claimed": false},
+  {"hobble_id": "HBI-334843", "name": "Nam Long Le Shaker", "subcategory": "Restaurant / Café", "address": "159 Old Brompton Road", "postcode": "SW5 0LJ", "local_authority": "Kensington and Chelsea", "claimed": false}
+];
+
 window.HBI_SEED = [
-  {
-    slug: "mannys", name: "Manny's", category: "shops", type: "Local shop",
-    area: "London", tagline: "Your local shop, done properly.",
-    about: "A neighbourhood shop at the heart of the community. Sample profile — real details to follow.",
-    services: ["Everyday essentials", "Local favourites", "Friendly service"],
-    tags: ["shop", "convenience", "local"], hiring: false, sample: true
-  },
-  {
-    slug: "jack", name: "Jack", category: "trades", type: "Tradesperson",
-    area: "London", tagline: "Reliable trade work, no fuss.",
-    about: "An independent tradesperson taking on local jobs. Sample profile — real details to follow.",
-    services: ["Repairs", "Installations", "Free quotes"],
-    tags: ["trades", "repairs", "home"], hiring: true, sample: true
-  },
-  {
-    slug: "rated-rich", name: "Rated Rich", category: "health", type: "Fitness",
-    area: "London", tagline: "Train with purpose.",
-    about: "Fitness coaching and training sessions. Sample profile — real details to follow.",
-    services: ["Personal training", "Group sessions", "Programmes"],
-    tags: ["fitness", "personal trainer", "gym"], hiring: false, sample: true
-  },
-  {
-    slug: "charlie", name: "Charlie", category: "general", type: "Independent",
-    area: "London", tagline: "Independent and proud of it.",
-    about: "An independent trader building something of their own. Sample profile — real details to follow.",
-    services: ["Independent trading", "Made to order"],
-    tags: ["independent", "trader"], hiring: false, sample: true
-  },
-  {
-    slug: "plaster-craft", name: "Plaster Craft", category: "trades", type: "Established & new business",
-    area: "London", tagline: "Smooth finishes, sharp results.",
-    about: "Plastering and finishing work for homes and businesses. Sample profile — real details to follow.",
-    services: ["Plastering", "Skimming", "Repairs"],
-    tags: ["plastering", "builder", "renovation"], hiring: true, sample: true
-  },
-  {
-    slug: "kings-road", name: "Kings Road", category: "local", type: "Road & local area",
-    area: "Chelsea, London", tagline: "Explore the businesses along the road.",
-    about: "A local area page that gathers the shops, cafés and services on one road — a different way to discover what's around you.",
-    services: ["Shops", "Food & drink", "Services"],
-    tags: ["high street", "area", "chelsea"], hiring: false, sample: true
-  },
-  {
-    slug: "bucci", name: "Bucci", category: "food", type: "Restaurant & bar",
-    area: "London", tagline: "Good food, good company.",
-    about: "Restaurant and bar. Sample profile — real details to follow.",
-    services: ["Dine in", "Drinks", "Bookings"],
-    tags: ["restaurant", "bar", "food"], hiring: true, sample: true
-  },
-  {
-    slug: "circle", name: "Circle", category: "artists", type: "Handmade",
-    area: "London", tagline: "Handmade, one piece at a time.",
-    about: "Handmade pieces from an independent maker. Sample profile — real details to follow.",
-    services: ["Handmade goods", "Commissions", "Gifts"],
-    tags: ["handmade", "maker", "gifts"], hiring: false, sample: true
-  },
   {
     slug: "paperless-society", name: "Paperless Society", category: "professional", type: "Hobble partner",
     area: "UK", tagline: "The smarter way to go paperless.",

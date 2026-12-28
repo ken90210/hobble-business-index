@@ -71,6 +71,7 @@
 
   window.HBIStore = {
     understand, rating,
+    featured: () => window.HBI_FEATURED, area: () => window.HBI_AREA,
     isTrade: (q) => /\b(plumb|electric|build|plaster|paint|decorat|roof|clean|garden|locksmith|carpent|handym|gym|fitness|trainer|barber|hair|salon|nail|beauty|tattoo|mechanic|garage|account|solicitor|dentist|florist)/i.test(q),
     mapsUrl: (l) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([l.name, l.address, l.postcode].filter(Boolean).join(", "))}`,
     /* A published Hobble Tap page from the same shared database, or null. */

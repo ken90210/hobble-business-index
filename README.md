@@ -13,7 +13,7 @@ HBI helps people find businesses, and businesses find customers. It's a searchab
 | Pricing | `#/pricing` | Starter £97 · Unlimited £297 · SAS Pro £497 (indicative founding prices) |
 | Work | `#/work` | Explains the upcoming recruitment module |
 
-The founding example businesses are loaded as **draft sample profiles**: Manny's, Jack, Rated Rich, Charlie, Plaster Craft, Kings Road, Bucci and Circle. Paperless Society is listed as a Hobble partner. Before going live, replace the sample text in `assets/data.js` with real details, and only after each business agrees to be listed.
+The front page and home street show 20 real Kensington and Chelsea businesses from the live directory (`HBI_FEATURED` in `assets/data.js`). There are no sample or friends-and-family profiles.
 
 Reduced motion is supported. When the visitor's device asks for less motion, cards fade in gently instead of sliding, and hover lifts are switched off.
 

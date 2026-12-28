@@ -89,7 +89,7 @@
 
   /* ---------- views ---------- */
   function home() {
-    const featured = S.all().slice(0, 6);
+    const featured = S.featured(), area = S.area(), areaHref = `#/search?place=${encodeURIComponent(area.name)}`;
     return `
       <section class="hero">
         <div class="wrap hero-copy">
@@ -101,16 +101,16 @@
             ${S.categories().slice(0, 5).map((c) => `<a class="chip" href="#/search?cat=${c.id}">${icon(c.id)} ${esc(c.name)}</a>`).join("")}
           </div>
         </div>
-        <div class="hero-street" aria-hidden="true"><div class="hero-row">${S.all().slice(0, 8).map((b) => front(keep("m:" + b.slug, forFront(b)), false, 480, 520)).join("")}</div></div>
+        <div class="hero-street" aria-hidden="true"><div class="hero-row">${featured.slice(0, 8).map((l) => front(keep("l:" + l.hobble_id, forFront(l)), false, 480, 520)).join("")}</div></div>
         <div class="hero-walk"><button class="btn btn-light" type="button" data-walk-street>${icon("street")} Walk down this street</button></div>
       </section>
 
       <section class="wrap section">
         <div class="section-head">
-          <h2>On the index</h2>
-          <a href="#/search" class="link-arrow">See everything →</a>
+          <h2>In ${esc(area.name)}</h2>
+          <a href="${areaHref}" class="link-arrow">See all ${area.total.toLocaleString("en-GB")} →</a>
         </div>
-        <div class="grid">${featured.map(card).join("")}</div>
+        <div class="grid" data-featured>${featured.slice(0, 6).map(listingCard).join("")}</div>
       </section>
 
       <section class="band">
@@ -197,9 +197,14 @@
         <div class="grid" data-dir-grid></div>
         <div class="center"><button class="btn btn-ghost" data-dir-more hidden>Show more</button></div>
       </section>` : ""}
-      ${!results.length && !showDirectory ? `
+      ${!results.length && !showDirectory && (hiring || cat || q || place) ? `
       <section class="wrap section">
-        <div class="empty"><h3>Search for something</h3><p>Type what you're after and where, like “pizza in SW10”.</p></div>
+        <div class="empty"><h3>${hiring ? "Nobody is hiring on HBI yet" : c ? `No ${esc(c.name.toLowerCase())} businesses here yet` : "Nothing here yet"}</h3><p>${hiring ? "Businesses will show here when they say they're hiring." : "Be the first. It's free to list."}</p><a class="btn btn-accent" href="#/join">List your business</a></div>
+      </section>` : ""}
+      ${!q && !place && !cat && !hiring ? `
+      <section class="wrap section">
+        <div class="section-head"><h2>In ${esc(S.area().name)}</h2><a href="#/search?place=${encodeURIComponent(S.area().name)}" class="link-arrow">See all ${S.area().total.toLocaleString("en-GB")} →</a></div>
+        <div class="grid" data-featured>${S.featured().map(listingCard).join("")}</div>
       </section>` : ""}`;
   }
 
@@ -516,6 +521,7 @@
     if (p0) main.focus({ preventScroll: true });
     if (!["b", "l", "street"].includes(p0) || !main.querySelector(".pro-hero, [data-listing]")) bind();
     fronts();
+    const feat = main.querySelector("[data-featured]"); if (feat) loadRatings(feat);
     reveal();
   }
   function fronts() { main.querySelectorAll("canvas[data-key]").forEach((el) => { const b = known.get(el.dataset.key); el.removeAttribute("data-key"); if (b) window.HBIFront.mount(el, b); }); }
