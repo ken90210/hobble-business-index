@@ -37,9 +37,10 @@
     return res.json();
   }
 
+  let members = []; /* approved sign-ups, from the shared database */
   function all() {
     const local = read(KEYS.listings, []);
-    return [...local, ...window.HBI_SEED];
+    return [...local, ...members.filter((m) => !m.claims), ...window.HBI_SEED];
   }
 
   /* Plain-English search: "coffee in SW10", "somewhere to eat near Camden". */
@@ -115,6 +116,23 @@
       write(KEYS.listings, list);
       return listing;
     },
+
+    /* ---- Sign-ups (Supabase: hbi.businesses). They stay hidden until approved. ---- */
+    async signUp(data) {
+      let res;
+      try {
+        res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/hbi_signup`, { method: "POST", headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ p: data }) });
+      } catch (e) { throw new Error("We couldn't reach HBI. Check your connection and try again. Nothing you typed has been lost."); }
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body && body.code === "P0001" ? body.message : "Something went wrong on our side. Please try again in a minute.");
+      return body;
+    },
+    async loadMembers() {
+      const rows = await rpc("hbi_members", {});
+      members = rows.map((m) => ({ slug: `${slugify(m.name)}-${m.ref_no}`, name: m.name, category: m.category, type: (window.HBIStore.category(m.category) || {}).name || "", area: m.area, tagline: m.tagline || "", about: m.about || "", services: m.services || [], website: m.website || "", phone: m.phone || "", socials: m.socials || "", tap: m.tap || "", hiring: m.hiring, claims: m.claims || "" }));
+      return members.length;
+    },
+    claimOf: (id) => members.find((m) => m.claims === id),
 
     /* ---- Live directory (Supabase: hbi.listings, read-only, public data) ---- */
     async searchDirectory({ q = "", place = "", cat = "", limit = 24, offset = 0 } = {}) {

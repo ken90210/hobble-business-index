@@ -49,15 +49,23 @@ Search and the `#/l/<hobble-id>` listing pages read from the shared Hobble Supab
 - "Use my location" sends a rounded position to postcodes.io to find the postcode area, only when pressed.
 - Sign fonts (Playfair Display, Oswald, Josefin Sans) are self-hosted under the SIL Open Font License. The QR code library is MIT.
 
-## Current limitation
+## Sign-ups
 
-New listings and follows are saved in the visitor's own browser (localStorage). Nobody else can see them yet. Every read and write goes through `assets/store.js`, so moving HBI onto its own Supabase project only changes that one file. HBI will get its own database and login, separate from the other Hobble apps.
+The form at `#/join` calls `hbi_signup`, which checks the details and adds a **pending** row to `hbi.businesses`. Pending rows are hidden from the public. The email is never returned by any public function. Pressing send twice gives the same reference, and there are limits on how many sign-ups can arrive at once.
+
+To approve or reject one, run this in the Supabase SQL editor (only the database owner can):
+
+```sql
+select ref_no, name, area, contact_email, claims_hobble_id from hbi.businesses where status = 'pending' and not is_sample;
+select hbi.review_signup('HBI-000012', true);   -- false to reject
+```
+
+Approving makes the business public through `hbi_members`. If it claims an existing listing, that listing is marked "Verified by owner" and shows the owner's details, so check they really own it first. Follows are still saved in the visitor's own browser.
 
 ## Next steps
 
-1. Its own Supabase project: `businesses`, `follows` and `users` tables, plus business-owner login
-2. Real profiles for the founding businesses (logos, photos, contact details)
+1. An approvals page and email alerts for new sign-ups, then business-owner login
+2. Logo and photo uploads for approved businesses
 3. Business dashboard: edit profile, post updates, offers and events
 4. Stripe subscriptions once the billing period and plan inclusions are confirmed
-5. Point `hobblebusinessindex.world` at the Vercel deployment
-6. Later, as separate modules: HBI Work (CV upload, hiring flags, AI matching), and hand-offs to Creator, Creative Side Media and Paperless Society
+5. Later, as separate modules: HBI Work (CV upload, hiring flags, AI matching), and hand-offs to Creator, Creative Side Media and Paperless Society

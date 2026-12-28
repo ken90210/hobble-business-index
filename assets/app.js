@@ -272,11 +272,14 @@
       let l = null, failed = false;
       try { l = await S.getListing(id); } catch (e) { failed = true; }
       if (!box.isConnected) return;
+      const own = l && S.claimOf(l.hobble_id);
       if (!l) { box.innerHTML = `<div class="wrap section"><div class="empty"><h1>${failed ? "We couldn't load this business" : "Not on the index"}</h1><p>${failed ? "Please check your connection and try again." : "We couldn't find that business."}</p><a class="btn btn-accent" href="#/search">Back to search</a></div></div>`; return; }
       document.title = `${l.name}, ${l.postcode || l.local_authority} | Hobble Business Index`;
       const where = [l.street && !/^\d/.test(l.street) ? `on ${l.street}` : "", l.local_authority ? `in ${l.local_authority}` : ""].filter(Boolean).join(" ");
       box.innerHTML = profilePage({ id: l.hobble_id, name: l.name, kind: l.subcategory, front: forFront(l), hash: `#/l/${l.hobble_id}`, area: l.local_authority, address: place(l), postcode: l.postcode, lat: l.lat, lng: l.lng,
-        about: `${l.name} is listed as a ${String(l.subcategory).toLowerCase()} ${where}.`, rating: S.rating(l), claimed: l.claimed, listing: l, services: [], socials: [] });
+        about: (own && own.about) || `${l.name} is listed as a ${String(l.subcategory).toLowerCase()} ${where}.`, rating: S.rating(l), claimed: l.claimed, listing: l,
+        tagline: own && own.tagline, services: (own && own.services) || [], hiring: own && own.hiring, website: own && safeUrl(own.website), phone: own && own.phone, socials: own ? own.socials.split(/[\s,]+/).map(safeUrl).filter(Boolean) : [] });
+      if (own && own.tap) S.tapProfile(own.tap).then(showTap).catch(() => {});
       afterProfile(l);
     });
     return `<div data-listing><section class="wrap section"><p class="muted">Loading…</p></section></div>`;
@@ -425,19 +428,21 @@
             <div class="field"><label for="f-area">Location / service area *</label><input id="f-area" name="area" required maxlength="80" placeholder="e.g. Chelsea, London" /></div>
           </div>
           <div class="field"><label for="f-tag">One-line tagline</label><input id="f-tag" name="tagline" maxlength="90" placeholder="What you're about in a sentence" /></div>
-          <div class="field"><label for="f-about">About your business</label><textarea id="f-about" name="about" rows="4" maxlength="800"></textarea></div>
+          <div class="field"><label for="f-about">About your business</label><textarea id="f-about" name="about" rows="4" maxlength="500"></textarea></div>
           <div class="field"><label for="f-services">Products & services</label><input id="f-services" name="services" placeholder="Separate with commas" /></div>
           <div class="row">
-            <div class="field"><label for="f-email">Email *</label><input id="f-email" name="email" type="email" required /></div>
-            <div class="field"><label for="f-phone">Phone</label><input id="f-phone" name="phone" type="tel" /></div>
+            <div class="field"><label for="f-email">Email *</label><input id="f-email" name="email" type="email" maxlength="200" autocomplete="email" aria-describedby="f-email-h" required /><small id="f-email-h" class="muted">Private. Only Hobble sees this.</small></div>
+            <div class="field"><label for="f-phone">Phone</label><input id="f-phone" name="phone" type="tel" maxlength="30" autocomplete="tel" aria-describedby="f-phone-h" /><small id="f-phone-h" class="muted">Shown on your page.</small></div>
           </div>
-          <div class="field"><label for="f-web">Website</label><input id="f-web" name="website" placeholder="yourbusiness.co.uk" /></div>
-          <div class="field"><label for="f-soc">Social links</label><input id="f-soc" name="socials" placeholder="instagram.com/you, tiktok.com/@you" /></div>
+          <div class="field"><label for="f-web">Website</label><input id="f-web" name="website" maxlength="190" placeholder="yourbusiness.co.uk" /></div>
+          <div class="field"><label for="f-soc">Social links</label><input id="f-soc" name="socials" maxlength="400" placeholder="instagram.com/you, tiktok.com/@you" /></div>
           <div class="field"><label for="f-tap">Hobble Tap page</label><input id="f-tap" name="tap" placeholder="The name at the end of your hobbletap.com link" /></div>
           <label class="toggle"><input type="checkbox" name="hiring" /> We're hiring</label>
+          <label class="toggle"><input type="checkbox" name="declared" /> I own or work for this business and can list it *</label>
+          <div class="hp" aria-hidden="true"><label>Leave this empty<input name="company_url" tabindex="-1" autocomplete="off" /></label></div>
           <p class="form-error" data-error role="alert"></p>
-          <button class="btn btn-accent btn-block" type="submit">Publish my profile</button>
-          <p class="muted small">Early preview: your profile is saved on this device while HBI's database is being set up.</p>
+          <button class="btn btn-accent btn-block" type="submit">Send my listing</button>
+          <p class="muted small">We check each listing before it goes public. Everything except your email will then show on your page. To change or delete your details, email <a href="mailto:globalhobble@gmail.com">globalhobble@gmail.com</a>.</p>
         </form>
         <div class="preview-wrap">
           <p class="eyebrow">Live preview</p>
@@ -620,7 +625,7 @@
       website: f.website.value.trim(),
       socials: f.socials.value.trim(),
       tap: f.tap.value.trim().replace(/^.*\//, "").toLowerCase(),
-      claims: f.dataset.claim || "",
+      claims: f.dataset.claim || "", declared: f.declared.checked,
       hiring: f.hiring.checked,
       type: (S.category(f.category.value) || {}).name || ""
     };
@@ -643,22 +648,30 @@
       const n = main.querySelector("[data-claim-note]"); n.hidden = false; n.textContent = `Claiming ${l.name} (${l.hobble_id}). We've filled in what we already know.`; update();
     }).catch(() => {});
 
-    f.addEventListener("submit", (e) => {
+    f.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const d = formData(f);
+      const d = formData(f), btn = f.querySelector("[type=submit]");
+      if (btn.disabled) return;
       const missing = [];
       if (!d.name) missing.push("business name");
       if (!d.category) missing.push("category");
       if (!d.area) missing.push("location");
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) missing.push("a valid email");
+      if (!d.declared) missing.push("a tick to confirm you can list this business");
+      if (d.website && !safeUrl(d.website)) missing.push("a website address that works");
       if (missing.length) {
         err.textContent = `Please add ${missing.join(", ")}.`;
         return;
       }
       err.textContent = "";
-      const listing = S.addListing(d);
-      toast("You're on the index!");
-      location.hash = `#/b/${listing.slug}`;
+      if (f.company_url.value) return; /* only a robot fills this in */
+      btn.disabled = true; btn.textContent = "Sending…";
+      try {
+        const ref = await S.signUp({ ...d, website: d.website ? safeUrl(d.website) : "" });
+        if (!f.isConnected) return;
+        main.innerHTML = `<section class="wrap section"><div class="sent card" tabindex="-1"><span class="sent-tick">${icon("check")}</span><h2>Thanks, we've got ${esc(d.name)}</h2><p>We'll check it and put it on the index. ${d.claims ? "Because you're claiming an existing listing, we may contact you first to confirm it's yours." : ""}</p><p>Your reference is <b>${esc(ref)}</b>.</p><a class="btn btn-accent" href="#/search">Explore the index</a></div></section>`;
+        main.querySelector(".sent").focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: "auto" });
+      } catch (ex) { err.textContent = ex.message; btn.disabled = false; btn.textContent = "Send my listing"; }
     });
   }
 
@@ -684,4 +697,6 @@
   document.querySelector("[data-year]").textContent = new Date().getFullYear();
   window.addEventListener("hashchange", render);
   render();
+  /* Approved sign-ups arrive a moment later. Redraw only pages that show them, never a form. */
+  S.loadMembers().then((n) => { const { parts, params } = parseHash(), p = parts[0]; if (n && (["b", "l", "street"].includes(p) || (p === "search" && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)))) render(); }).catch(() => {});
 })();
