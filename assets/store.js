@@ -42,7 +42,39 @@
     return [...local, ...window.HBI_SEED];
   }
 
+  /* Plain-English search: "coffee in SW10", "somewhere to eat near Camden". */
+  const POSTCODE = /\b([A-Z]{1,2}\d[A-Z\d]?)(?:\s*(\d[A-Z]{2}))?$/i;
+  const SAME = [[/^(somewhere|places?|where) to (eat|have (dinner|lunch))$|^(food|dinner|lunch)$/i, "restaurant"], [/^(somewhere|places?|where) to stay$|^(b ?& ?b|bnb|bed and breakfast|accommodation|rooms?)s?$/i, "hotel"], [/^(somewhere|places?|where) to drink$|^(boozer|pint|drinks?)s?$/i, "pub"], [/^(corner shop|newsagent|off[- ]licen[cs]e|grocer(y|ies)|groceries)s?$/i, "convenience"], [/^(take ?-?away)s?$/i, "takeaway"], [/^chipp(y|ies)$/i, "fish"], [/^(pub|bar|hotel|restaurant|supermarket|caf[eé])s$/i, "$1"]];
+  function understand(q, place) {
+    q = String(q || "").trim().replace(/[?!.]+$/, "").replace(/^(please\s+)?(find( me)?|show me|i('m| am) looking for|looking for|i (need|want)|where can i (get|find))\s+/i, "").replace(/^(an?|some|the (best|nearest))\s+/i, "");
+    place = String(place || "").trim();
+    if (!place) {
+      const m = q.match(/^(.*?)\s*\b(?:in|near|around)\s+(.{2,})$/i);
+      if (m && !/^me$/i.test(m[2])) { q = m[1]; place = m[2]; }
+      else { const p = q.match(POSTCODE); if (p) { place = p[0].toUpperCase(); q = q.slice(0, p.index).trim(); } }
+    }
+    for (const [re, to] of SAME) if (re.test(q)) { q = q.replace(re, to); break; }
+    return { q: q.trim(), place: place.replace(/^the\s+/i, "") };
+  }
+
+  const LEVEL = ["Urgent improvement necessary", "Major improvement necessary", "Improvement necessary", "Generally satisfactory", "Good", "Very good"];
+  /* The official Food Standards Agency hygiene rating. It isn't a customer review. */
+  function rating(l) {
+    const v = String(l.hygiene_rating || "").replace(/([a-z])([A-Z])/g, "$1 $2"), date = l.rating_date ? new Date(l.rating_date).toLocaleDateString("en-GB", { month: "short", year: "numeric" }) : "";
+    if (/^[0-5]$/.test(v)) return { score: +v, label: LEVEL[+v], short: `Food hygiene ${v} out of 5 · ${LEVEL[+v]}`, date };
+    if (/pass/i.test(v)) return { label: v, short: `Food hygiene: ${v}`, date, pass: true };
+    if (/improvement/i.test(v)) return { label: v, short: `Food hygiene: ${v}`, date };
+    if (/awaiting/i.test(v)) return { label: "Awaiting inspection", short: "Food hygiene: awaiting inspection", date: "" };
+    return null;
+  }
+  const kept = new Map();
+
   window.HBIStore = {
+    understand, rating,
+    isTrade: (q) => /\b(plumb|electric|build|plaster|paint|decorat|roof|clean|garden|locksmith|carpent|handym|gym|fitness|trainer|barber|hair|salon|nail|beauty|tattoo|mechanic|garage|account|solicitor|dentist|florist)/i.test(q),
+    mapsUrl: (l) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([l.name, l.address, l.postcode].filter(Boolean).join(", "))}`,
+    /* A published Hobble Tap page from the same shared database, or null. */
+    async tapProfile(slug) { return slug ? rpc("get_public_profile", { p_slug: slug }) : null; },
     categories: () => window.HBI_CATEGORIES,
     category: (id) => window.HBI_CATEGORIES.find((c) => c.id === id),
     plans: () => window.HBI_PLANS,
@@ -88,9 +120,9 @@
       const rows = await rpc("hbi_search", { p_q: q, p_place: place, p_cat: cat, p_limit: limit, p_offset: offset });
       return { rows, total: rows.length ? Number(rows[0].total) : 0 };
     },
-    async getListing(id) {
-      const rows = await rpc("hbi_listing", { p_id: id });
-      return rows[0] || null;
+    getListing(id) {
+      if (!kept.has(id)) kept.set(id, rpc("hbi_listing", { p_id: id }).then((rows) => rows[0] || null).catch((e) => { kept.delete(id); throw e; }));
+      return kept.get(id);
     },
 
     follows: () => read(KEYS.follows, []),

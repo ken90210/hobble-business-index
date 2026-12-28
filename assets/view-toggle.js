@@ -7,7 +7,8 @@
   let street = null, on = false, busy = false;
 
   const route = () => (location.hash.replace(/^#/, "") || "/").split("?")[0];
-  const streetRoute = () => /^\/?(search)?\/?$/.test(route());
+  const streetRoute = () => /^\/?(search)?\/?$|^\/street\/.+/.test(route());
+  const isStreet = () => /^\/street\//.test(route());
   const save = (v) => { try { localStorage.setItem(KEY, v); } catch (e) { /* private mode */ } };
   const saved = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
   const say = (msg) => {
@@ -28,7 +29,8 @@
     busy = true; btn.setAttribute("aria-busy", "true");
     try {
       if (!street) street = (await import("./street.js")).createStreet(box, { leave });
-      if (!streetRoute()) location.hash = "#/";
+      box.street = street;
+      if (!streetRoute()) { const m = location.hash.match(/^#\/[bl]\/([^?]+)/); location.hash = m ? `#/street/${m[1]}` : "#/"; }
       on = true; paint(); street.start();
     } catch (e) {
       console.error(e);
@@ -40,6 +42,7 @@
   function leave() {
     if (!on) return;
     on = false; paint(); street.stop();
+    if (isStreet()) { const id = route().split("/")[2]; history.replaceState(null, "", /^HBI-/i.test(id) ? `#/l/${id}` : `#/b/${id}`); }
     window.scrollTo(0, 0);
   }
 
@@ -48,8 +51,13 @@
   });
   /* Pages such as Pricing and List your business are always text. */
   window.addEventListener("hashchange", () => {
-    if (!on) return;
+    if (!on) { if (isStreet()) enter(); return; }
     if (streetRoute()) street.load(); else leave();
   });
-  if (saved() === "3d" && streetRoute()) enter();
+  /* From a profile, back to the same doorstep. */
+  window.addEventListener("hbi:back", () => {
+    const r = window.HBIReturn; if (!r || !street) return;
+    street.focus(r.id); busy = true; location.hash = r.hash; setTimeout(() => { busy = false; enter(); }, 30);
+  });
+  if (isStreet() || (saved() === "3d" && streetRoute())) enter();
 })();

@@ -38,9 +38,16 @@ docs/BRIEF.md       the HBI master brief
 
 Search and the `#/l/<hobble-id>` listing pages read from the shared Hobble Supabase database (`hbi.listings`, 377,376 UK food, drink, shop and hotel businesses across England, Scotland, Wales and Northern Ireland from Food Standards Agency open data, OGL v3.0). The site calls two read-only functions, `hbi_search` (keyword plus area or postcode; very broad searches stop at 2,000 matches) and `hbi_listing` (one business by Hobble ID). The VR world can open the same listing by its Hobble ID. Row-level security means visitors can only read visible listings. The data credit in the footer is required by the licence.
 
-## Static / 3D switch
+## Shopfronts, street and profiles
 
-The switch in the header changes between the text pages and a 3D street showing the same businesses and the same search. `assets/view-toggle.js` runs the switch, `assets/street.js` draws the street, and `assets/vendor/` holds three.js (MIT). The 3D files are only downloaded when the switch is turned on. The choice is remembered on the device. Reduced motion uses fades and steps instead of gliding. Arrow keys and Enter work for keyboards and TV remotes (`?tv=1` forces the lighter TV graphics), and a VR button appears where the browser supports a headset.
+- `assets/shopfront.js` works out one shopfront per business from its name and type. Cards, profiles and the 3D street all use it, so a business looks the same everywhere. It is an illustration, never presented as a photo.
+- `assets/street.js` draws the 3D street with three.js (`assets/vendor/`, MIT). It loads only when the switch in the header is turned on (`assets/view-toggle.js`).
+- `#/street/<hobble-id>` puts a business on its own road beside its real neighbours, in house number order (odd left, even right), using the shared directory.
+- Profiles show gaps as gaps. Food hygiene is the official FSA rating and is labelled as not being a customer review.
+- "One business, everywhere on Hobble" links HBI, VR, Tap and Visibility by Hobble ID. Nothing is copied into a second database. If a profile has a `tap` name, its published Hobble Tap page (photo, buttons, links) is read through `get_public_profile`.
+- Reduced motion uses fades and steps. `?tv=1` forces the lighter TV graphics. Slow devices drop resolution automatically.
+- "Use my location" sends a rounded position to postcodes.io to find the postcode area, only when pressed.
+- Sign fonts (Playfair Display, Oswald, Josefin Sans) are self-hosted under the SIL Open Font License. The QR code library is MIT.
 
 ## Current limitation
 

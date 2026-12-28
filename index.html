@@ -48,22 +48,25 @@
 
   <section id="street" class="street" aria-label="3D street" hidden>
     <div class="street-stage" data-stage></div>
+    <div class="street-plate" data-plate hidden><b data-plate-name></b><span data-plate-code></span></div>
     <form class="street-search" data-street-search role="search">
       <label class="sr" for="sq">Search businesses</label>
-      <input id="sq" name="q" type="search" placeholder="Pizza, café, shop…" autocomplete="off" />
+      <input id="sq" name="q" type="search" placeholder="Search" autocomplete="off" />
       <label class="sr" for="splace">Area or postcode</label>
       <input id="splace" name="place" type="search" placeholder="Area" autocomplete="postal-code" />
       <button class="btn btn-accent" type="submit">Find</button>
     </form>
     <div class="street-bottom">
       <div class="street-panel" data-panel hidden>
+        <button class="panel-x" type="button" data-close aria-label="Close">×</button>
         <h2 data-p-name></h2>
         <p class="small" data-p-kind></p>
         <p data-p-line></p>
+        <p class="small" data-p-rating></p>
         <p class="small muted" data-p-badge></p>
         <div class="street-panel-actions">
           <button class="btn btn-accent" type="button" data-inside>Go inside</button>
-          <button class="btn btn-ghost" type="button" data-close>Close</button>
+          <a class="btn btn-ghost" data-p-map target="_blank" rel="noopener" hidden>Directions</a>
         </div>
       </div>
       <p class="street-info" data-street-info role="status"></p>
@@ -100,8 +103,16 @@
       <p class="small data-credit">Directory listings contain Food Standards Agency data, licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener">Open Government Licence v3.0</a>.</p></div>
   </footer>
 
+  <dialog class="qr" id="qr" aria-labelledby="qr-title">
+    <h2 id="qr-title" data-qr-title></h2>
+    <p>Scan to open this business on Hobble.</p>
+    <div data-qr-img></div>
+    <div class="qr-actions"><button class="btn btn-accent" type="button" data-qr-copy>Copy the link</button><form method="dialog"><button class="btn btn-ghost">Close</button></form></div>
+  </dialog>
+
   <div class="toast" role="status" aria-live="polite" data-toast></div>
 
+  <script src="assets/shopfront.js"></script>
   <script src="assets/data.js"></script>
   <script src="assets/store.js"></script>
   <script src="assets/app.js"></script>
