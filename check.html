@@ -1,0 +1,13 @@
+<!DOCTYPE html><title>Upload check</title><button id="go">Run upload check</button><pre id="o"></pre>
+<script src="assets/shopfront.js"></script><script src="assets/data.js"></script><script src="assets/store.js"></script><script>
+go.onclick=async()=>{const S=HBIStore,k=location.hash.slice(1),L=(...a)=>o.textContent+=a.join(" ")+"\n";try{
+let r=await S.myShop(k,"open");L("open",r.name,r.items.length);
+const c=document.createElement("canvas");c.width=300;c.height=300;const x=c.getContext("2d");x.fillStyle="#c62828";x.fillRect(0,0,300,300);
+const b=await new Promise(q=>c.toBlob(q,"image/jpeg"));await S.sendMedia(k,"photo",b,{title:"Test",price:"£1"});r=await S.myShop(k,"open");L("after photo",r.items.length);
+const i=new Image();i.crossOrigin="anonymous";i.src=S.mediaUrl(r.items[0]);await i.decode();x.drawImage(i,0,0);x.getImageData(0,0,1,1);L("photo loads",i.naturalWidth);
+for(let n=0;n<2;n++)await S.sendMedia(k,"video",new Blob([new Uint8Array(5000)],{type:"video/mp4"}));r=await S.myShop(k,"open");L("videos kept",r.items.filter(m=>m.kind=="video").length);
+await S.myShop(k,"edit",{id:r.items[0].id,title:"New name",price:"£2"});r=await S.myShop(k,"open");L("edited",r.items[0].title,r.items[0].price);
+try{await S.sendMedia(k,"photo",new Blob(["<h1>x"],{type:"text/html"}));L("BAD type accepted")}catch(e){L("wrong type refused:",e.message)}
+try{await S.myShop(k,"add",{kind:"photo",path:"00000000-0000-0000-0000-000000000000/x.jpg"});L("BAD path accepted")}catch(e){L("wrong path refused:",e.message)}
+for(const m of r.items)await S.myShop(k,"remove",{id:m.id});r=await S.myShop(k,"open");L("left",r.items.length);
+try{await S.myShop("0".repeat(64),"open");L("BAD key accepted")}catch(e){L("wrong key refused:",e.message)}L("DONE")}catch(e){L("FAILED",e.message)}}</script>
