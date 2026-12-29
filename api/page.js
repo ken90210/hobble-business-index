@@ -7,8 +7,6 @@ const DB = "https://swuqjoieffvplsslswwe.supabase.co/rest/v1/rpc/", KEY = "sb_pu
 const shell = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
 const box = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(ROOT, "assets/data.js"), "utf8"), box);
 const BOROUGHS = box.window.HBI_BOROUGHS;
-const osm = JSON.parse(fs.readFileSync(path.join(ROOT, "assets/data/openstreetmap-kensington-chelsea.json"), "utf8"));
-const places = osm.places.map((r) => Object.fromEntries(osm.fields.map((f, i) => [f, r[i]]))), byId = new Map(places.map((p) => [p.hobble_id, p]));
 
 /* The boroughs whose businesses are listed in the site map. Add slugs here as each borough's pages fill up:
    a new site that submits tens of thousands of thin pages at once is likely to have most of them ignored. */
@@ -22,7 +20,7 @@ async function rpc(fn, args) {
   const r = await fetch(DB + fn, { method: "POST", headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(args) });
   if (!r.ok) throw new Error(`${fn} ${r.status}`); return r.json();
 }
-const fromMap = (p) => ({ hobble_id: p.hobble_id, name: p.name, subcategory: p.sub, address: p.address, postcode: p.postcode || p.area, local_authority: osm.area, lat: p.lat, lng: p.lng, phone: p.phone, website: p.website });
+const fromMap = (p) => ({ ...p, postcode: p.postcode || p.area_code }); /* a business from OpenStreetMap */
 
 function page({ title, about, url, main, ld }) {
   const swap = (html, re, to) => html.replace(re, () => to);
@@ -44,10 +42,10 @@ const TYPE = { "Pub / Bar / Club": "BarOrPub", "Hotel / B&B": "LodgingBusiness",
 const KIND = { "Pub / Bar / Club": "a pub or bar", "Restaurant / Café": "a restaurant or café", "Takeaway / Sandwich Shop": "a takeaway or sandwich shop", "Hotel / B&B": "a hotel or B&B", "Food & Convenience Shop": "a food or convenience shop", Supermarket: "a supermarket", Dentist: "a dentist", Florist: "a florist", Bookshop: "a bookshop", Pharmacy: "a pharmacy" };
 async function business(res, id, slug) {
   id = String(id).toUpperCase(); if (!/^HBI-[NWR]?\d{1,14}$/.test(id)) return missing(res);
-  const mapped = byId.get(id), l = mapped ? fromMap(mapped) : (await rpc("hbi_listing", { p_id: id }))[0];
+  const isMap = /^HBI-[NWR]/.test(id), [[row], [c]] = await Promise.all([rpc(isMap ? "hbi_place" : "hbi_listing", { p_id: id }), isMap ? [] : rpc("hbi_contacts", { p_ids: [id] })]), l = row && isMap ? fromMap(row) : row;
   if (!l) return missing(res, "That business isn't on HBI, or it has closed.");
   const url = link(l); if (`/business/${slug}/${id}` !== url) return move(res, url);
-  const c = osm.contacts[id]; if (c) { l.phone = c[0]; l.website = c[1]; }
+  if (c) { l.phone = c.phone; l.website = c.website; }
   const street = l.address.replace(/,?\s*LONDON$/i, ""), where = [street, l.postcode].filter(Boolean).join(", "), b = BOROUGHS.find((x) => x.council === l.local_authority), area = b ? b.name : l.local_authority, score = /^[0-5]$/.test(l.hygiene_rating || "") ? l.hygiene_rating : "";
   const about = `${l.name} is ${KIND[l.subcategory] || `listed under ${l.subcategory}`} in ${area}. ${where ? `Find it at ${where}. ` : ""}${score ? `Food hygiene rating ${score} out of 5. ` : ""}Directions, map and a 3D view on Hobble Business Index.`;
   const ld = { "@context": "https://schema.org", "@type": TYPE[l.subcategory] || "LocalBusiness", name: l.name, identifier: id, url: SITE + url, address: { "@type": "PostalAddress", streetAddress: street || undefined, addressLocality: b ? "London" : l.local_authority, postalCode: l.postcode || undefined, addressCountry: "GB" }, geo: l.lat ? { "@type": "GeoCoordinates", latitude: l.lat, longitude: l.lng } : undefined, telephone: l.phone || undefined, sameAs: http(l.website) || undefined };
@@ -62,20 +60,19 @@ async function member(res, slug) {
     main: `<div data-ssr="${esc(slug)}"><section class="page-head"><div class="wrap"><h1>${esc(m.name)}</h1><p class="lede">${esc(m.tagline || m.area)}</p></div></section><section class="wrap section"><p>${esc(m.about || "")}</p></section></div>` }), 600);
 }
 /* Every business in one borough: the food directory, then the ones from OpenStreetMap. */
-const extra = (b) => (b.council === osm.area ? places : []);
 async function list(b, size, offset) {
-  const more = extra(b), got = await rpc("hbi_borough", { p_area: b.council, p_limit: size, p_offset: offset });
-  let live = got.length ? Number(got[0].total) : 0; if (!got.length) live = Number(((await rpc("hbi_borough", { p_area: b.council, p_limit: 1, p_offset: 0 }))[0] || { total: 0 }).total);
-  return { total: live + more.length, rows: got.concat(got.length < size ? more.slice(Math.max(0, offset - live), Math.max(0, offset + size - live)).map(fromMap) : []) };
+  const food = (n, o) => rpc("hbi_borough", { p_area: b.council, p_limit: n, p_offset: o }), rest = (n, o) => rpc("hbi_places_find", { p_council: b.council, p_limit: n, p_offset: o }), count = (r) => (r.length ? Number(r[0].total) : 0);
+  const [one, two] = await Promise.all([food(1, 0), rest(1, 0)]), live = count(one), more = count(two), got = offset < live ? await food(size, offset) : [], want = size - got.length;
+  return { total: live + more, rows: want && offset + size > live ? got.concat((await rest(want, Math.max(0, offset - live))).map(fromMap)) : got };
 }
 async function london(res, slug, n) {
-  if (!slug) return send(res, 200, "text/html", page({ title: "Businesses in every London borough | Hobble Business Index", about: "Pick any of London's 32 boroughs, or the City of London, to see its shops, cafés, pubs, restaurants and hotels.", url: "/london",
+  if (!slug) return send(res, 200, "text/html", page({ title: "Businesses in every London borough | Hobble Business Index", about: "Pick any of London's 32 boroughs, or the City of London, to see its shops, salons, cafés, pubs, trades and services.", url: "/london",
     main: `<div data-ssr="london"><section class="page-head"><div class="wrap"><p class="eyebrow">London</p><h1>Every borough, one index</h1><p class="lede">All 32 boroughs and the City of London.</p></div></section><section class="wrap section"><ul class="town-list">${BOROUGHS.map((b) => `<li><a href="/london/${b.slug}"><b>${esc(b.name)}</b><span>${b.total.toLocaleString("en-GB")} businesses</span></a></li>`).join("")}</ul></section></div>` }));
   const b = BOROUGHS.find((x) => x.slug === slug); if (!b) return missing(res);
   const size = 100, p = Math.max(1, Math.min(200, parseInt(n, 10) || 1)), { total, rows } = await list(b, size, (p - 1) * size), last = Math.max(1, Math.ceil(total / size)); if (p > last) return missing(res);
   const at = (k) => `/london/${b.slug}${k > 1 ? `?page=${k}` : ""}`;
   send(res, 200, "text/html", page({ title: `Businesses in ${b.name}${p > 1 ? `, page ${p}` : ""} | Hobble Business Index`, about: `${total.toLocaleString("en-GB")} businesses in ${b.name}, with addresses, directions and a 3D view.`, url: at(p),
-    main: `<div data-ssr="london"><section class="page-head"><div class="wrap"><p class="eyebrow"><a href="/london">London</a></p><h1>Businesses in ${esc(b.name)}</h1><p class="lede">${total.toLocaleString("en-GB")} listed${extra(b).length ? "" : ". Food, drink, food shops and hotels so far"}.</p><p><a class="btn btn-accent" href="/#/search?place=${encodeURIComponent(b.name)}">Search ${esc(b.name)}</a></p></div></section>
+    main: `<div data-ssr="london"><section class="page-head"><div class="wrap"><p class="eyebrow"><a href="/london">London</a></p><h1>Businesses in ${esc(b.name)}</h1><p class="lede">${total.toLocaleString("en-GB")} listed.</p><p><a class="btn btn-accent" href="/#/search?place=${encodeURIComponent(b.name)}">Search ${esc(b.name)}</a></p></div></section>
     <section class="wrap section"><ul class="town-list">${rows.map((l) => `<li><a href="${esc(link(l))}"><b>${esc(l.name)}</b><span>${esc(l.subcategory)}${l.address ? ` · ${esc(l.address.replace(/,?\s*LONDON$/i, ""))}` : ""}${l.postcode ? `, ${esc(l.postcode)}` : ""}</span></a></li>`).join("")}</ul>
     <nav class="pager" aria-label="Pages">${p > 1 ? `<a class="btn btn-ghost" rel="prev" href="${at(p - 1)}">Previous</a>` : "<span></span>"}<span class="muted">Page ${p} of ${last}</span>${p < last ? `<a class="btn btn-ghost" rel="next" href="${at(p + 1)}">Next</a>` : "<span></span>"}</nav></section></div>` }));
 }
@@ -85,8 +82,8 @@ async function sitemap(res, name) {
   if (!name) return send(res, 200, "application/xml", xml("sitemapindex", ["pages", ...MAPPED].map((n) => `<sitemap><loc>${SITE}/sitemap-${n}.xml</loc></sitemap>`)));
   if (name === "pages") { const m = await rpc("hbi_members", {}); return send(res, 200, "application/xml", xml("urlset", [item("/"), item("/london"), ...BOROUGHS.map((b) => item(`/london/${b.slug}`)), ...m.filter((x) => !x.claims).map((x) => item(`/business/${slugify(x.name)}-${x.ref_no}`))])); }
   const b = MAPPED.includes(name) && BOROUGHS.find((x) => x.slug === name); if (!b) return missing(res);
-  const urls = extra(b).map((p) => item(link(p), osm.extract));
-  for (let o = 0; ; o += 1000) { const rows = await rpc("hbi_borough", { p_area: b.council, p_limit: 1000, p_offset: o }); rows.forEach((l) => urls.push(item(link(l), l.updated_at))); if (rows.length < 1000) break; }
+  const urls = [];
+  for (const fn of ["hbi_borough", "hbi_places_find"]) for (let o = 0; ; o += 1000) { const rows = await rpc(fn, { [fn === "hbi_borough" ? "p_area" : "p_council"]: b.council, p_limit: 1000, p_offset: o }); rows.forEach((l) => urls.push(item(link(l), l.updated_at || l.extract_date))); if (rows.length < 1000) break; }
   send(res, 200, "application/xml", xml("urlset", urls));
 }
 

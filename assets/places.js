@@ -1,8 +1,6 @@
-/* Businesses from OpenStreetMap (Kensington and Chelsea for now), kept apart from the live directory and from sign-ups.
-   The list is one file, fetched the first time somebody searches, opens a business or turns on 3D. */
+/* Businesses from OpenStreetMap (all 33 London boroughs), kept apart from the food directory and from sign-ups.
+   This turns "barber in Camden" into the questions the database understands. */
 window.HBIPlaces = (function () {
-  const FILE = "/assets/data/openstreetmap-kensington-chelsea.json";
-  let ready = null, list = [], byId = new Map(), contacts = {}, extract = "";
   const plain = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[’']/g, "");
 
   /* label | types | words. A word after ! only counts when it's the whole search. */
@@ -55,29 +53,17 @@ travel agents|Travel Agent|travel agent,travel agents
 event venues|Events Venue|venue,venues,party venue,event venue`.split("\n").map((l) => { const [label, kinds, words] = l.split("|"); return { label, kinds: kinds.split(";"), words: words.split(",") }; });
   const WORDS = T.flatMap((t) => t.words.map((w) => ({ w: w.replace("!", ""), whole: w[0] === "!", t }))).sort((a, b) => b.w.length - a.w.length);
   /* Neighbourhood names people use, which rarely appear in an address. */
-  const AREAS = { "notting hill": "W11", "earls court": "SW5", "south kensington": "SW7", "north kensington": "W10", "holland park": "W11 W14", "ladbroke grove": "W10 W11", knightsbridge: "SW1X SW3", "sloane square": "SW1W SW3 SW1X", "worlds end": "SW10", brompton: "SW3 SW7", "west brompton": "SW10 SW5", portobello: "W11 W10" };
+  const AREAS = {"notting hill": "W11", "earls court": "SW5", "south kensington": "SW7", "north kensington": "W10", "holland park": "W11 W14", "ladbroke grove": "W10 W11", "knightsbridge": "SW1X SW3", "sloane square": "SW1W SW3 SW1X", "worlds end": "SW10", "brompton": "SW3 SW7", "west brompton": "SW10 SW5", "portobello": "W11 W10", "chelsea": "SW3 SW10", "kensington": "W8 SW7", "fulham": "SW6", "hammersmith": "W6", "shepherds bush": "W12", "chiswick": "W4", "acton": "W3", "hanwell": "W7", "southall": "UB1 UB2", "soho": "W1D W1F", "mayfair": "W1J W1K W1S", "marylebone": "W1U W1G", "fitzrovia": "W1T W1W", "covent garden": "WC2E WC2H", "bloomsbury": "WC1A WC1B WC1E WC1H WC1N", "holborn": "WC1V WC2A WC2B EC1N", "clerkenwell": "EC1R EC1V EC1M", "kings cross": "N1C N1 WC1X", "paddington": "W2", "bayswater": "W2", "maida vale": "W9", "st johns wood": "NW8", "pimlico": "SW1V", "victoria": "SW1V SW1E SW1H", "camden town": "NW1", "kentish town": "NW5", "hampstead": "NW3", "belsize park": "NW3", "primrose hill": "NW1 NW3", "kilburn": "NW6", "west hampstead": "NW6", "willesden": "NW10 NW2", "cricklewood": "NW2", "golders green": "NW11", "hendon": "NW4", "mill hill": "NW7", "wembley": "HA0 HA9", "finchley": "N2 N3 N12", "muswell hill": "N10", "crouch end": "N8", "hornsey": "N8", "highgate": "N6", "archway": "N19", "holloway": "N7", "finsbury park": "N4", "stoke newington": "N16", "tottenham": "N15 N17", "wood green": "N22", "shoreditch": "E1 E2 EC2A", "hoxton": "N1", "dalston": "E8", "hackney wick": "E9", "clapton": "E5", "bethnal green": "E2", "bow": "E3", "mile end": "E1 E3", "whitechapel": "E1", "wapping": "E1W", "stratford": "E15 E20", "canary wharf": "E14", "poplar": "E14", "limehouse": "E14", "leyton": "E10", "leytonstone": "E11", "walthamstow": "E17", "chingford": "E4", "wanstead": "E11", "brixton": "SW2 SW9", "clapham": "SW4", "clapham junction": "SW11", "battersea": "SW11 SW8", "balham": "SW12", "tooting": "SW17", "streatham": "SW16", "putney": "SW15", "wimbledon": "SW19 SW20", "peckham": "SE15", "camberwell": "SE5", "bermondsey": "SE1 SE16", "rotherhithe": "SE16", "elephant and castle": "SE1 SE17", "dulwich": "SE21 SE22", "east dulwich": "SE22", "deptford": "SE8", "new cross": "SE14", "catford": "SE6", "sydenham": "SE26", "crystal palace": "SE19", "forest hill": "SE23", "blackheath": "SE3", "woolwich": "SE18", "eltham": "SE9", "twickenham": "TW1 TW2", "surbiton": "KT5 KT6", "ilford": "IG1 IG2 IG3", "romford": "RM1 RM7"};
   const SKIP = new Set("the a an and & of for some good best nearest nearby me near place places open now".split(" "));
 
-  function load() {
-    return ready || (ready = fetch(FILE).then((r) => { if (!r.ok) throw new Error("list unavailable"); return r.json(); }).then((d) => {
-      extract = d.extract; contacts = d.contacts;
-      list = d.places.map((r) => { const o = {}; d.fields.forEach((f, i) => { o[f] = r[i]; });
-        return { hobble_id: o.hobble_id, name: o.name, category: o.cat, subcategory: o.sub, address: o.address, street: o.street, postcode: o.postcode, near_postcode: o.near, area_code: o.area, local_authority: d.area, region: "London", lat: o.lat, lng: o.lng, claimed: false, hygiene_rating: null, rating_date: null,
-          phone: o.phone, website: o.website, opening_hours: o.hours, checked: o.checked, source: "OpenStreetMap", source_extract_date: d.extract, _w: plain(`${o.name} ${o.sub}`), _p: plain(`${d.area} ${o.street || ""} ${o.address}`), _n: plain(o.name) }; });
-      list.forEach((p) => byId.set(p.hobble_id, p));
-    }).catch((e) => { ready = null; throw e; }));
-  }
-  /* Same everyday-word understanding as the main search. */
-  function find(q, place, cat) {
+  /* The same everyday-word understanding as the main search. The rows come from hbi.places through hbi_places_find. */
+  function ask(q, place, cat) {
     const s = plain(q).trim().replace(/\s+/g, " "); let rest = ` ${s} `; const topics = [];
     for (const { w, whole, t } of WORDS) { if (whole ? w !== s : !rest.includes(` ${w} `)) continue; rest = rest.replace(` ${w} `, "  "); if (!topics.includes(t)) topics.push(t); }
-    const words = rest.split(/\s+/).filter((w) => w && !SKIP.has(w)), kinds = new Set(topics.flatMap((t) => t.kinds)), pc = String(place || "").toUpperCase().replace(/\s/g, ""), isPc = /^[A-Z]{1,2}\d[0-9A-Z]?(\d[A-Z]{0,2})?$/.test(pc), pl = plain(place).trim(), codes = (AREAS[pl] || "").split(" ");
-    const borough = window.HBIStore.boroughNamed(place);
-    const hit = (p) => (!topics.length || kinds.has(p.subcategory)) && words.every((w) => p._w.includes(w) || (w.length > 3 && w.endsWith("s") && p._w.includes(w.slice(0, -1))));
-    const rows = list.filter((p) => (!cat || p.category === cat) && (!place || (borough ? p.local_authority === borough.council : isPc ? (p.postcode || p.near_postcode).replace(" ", "").startsWith(pc) : p._p.includes(pl) || codes.includes((p.postcode || p.near_postcode).split(" ")[0]))) && (!s || hit(p) || (s.length > 2 && !topics.some((t) => t.words.includes("!" + s)) && p._w.includes(s))));
-    const rank = (p) => (!s ? 0 : p._n.startsWith(s) ? 0 : p._n.includes(s) ? 1 : 2);
-    return { rows: rows.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)), label: topics.map((t) => t.label).join(" + "), typed: topics.length > 0 };
+    const words = rest.split(/\s+/).filter((w) => w && !SKIP.has(w)), pc = String(place || "").toUpperCase().replace(/\s/g, ""), isPc = /^[A-Z]{1,2}\d[0-9A-Z]?(\d[A-Z]{0,2})?$/.test(pc), pl = plain(place).trim(), borough = window.HBIStore.boroughNamed(place);
+    return { label: topics.map((t) => t.label).join(" + "), typed: topics.length > 0, districts: !borough && !isPc && AREAS[pl] ? AREAS[pl].replace(/ /g, ",") + "," : "", args: {
+      p_kinds: topics.flatMap((t) => t.kinds), p_words: words, p_phrase: topics.some((t) => t.words.includes("!" + s)) ? "" : s,
+      p_council: borough ? borough.council : "", p_codes: borough || isPc || !AREAS[pl] ? null : AREAS[pl].split(" "), p_pc: isPc && !borough ? pc : "", p_place: borough || isPc || AREAS[pl] ? "" : pl, p_cat: cat || "" } };
   }
-  return { load, find, isPlace: (id) => /^HBI-[NWR]\d+$/i.test(id), get: (id) => byId.get(String(id).toUpperCase()) || null, contact: (id) => contacts[id] || null,
-    near: (lat, lng, metres) => list.filter((p) => Math.hypot(p.lat - lat, (p.lng - lng) * 0.62) * 111000 < metres), file: FILE, extract: () => extract };
+  return { ask, isPlace: (id) => /^HBI-[NWR]\d+$/i.test(id) };
 })();

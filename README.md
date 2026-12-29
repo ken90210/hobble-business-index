@@ -72,8 +72,9 @@ Approving makes the business public through `hbi_members`. If it claims an exist
 
 ## Businesses from OpenStreetMap
 
-- `assets/data/openstreetmap-kensington-chelsea.json` holds 2,111 businesses the food directory doesn't cover, plus contact details for 671 it does. `assets/places.js` loads and searches it; `assets/store.js` joins it to the live directory. Nothing was added to the database.
-- Licence: ODbL. Keep the credit in the footer and on each listing, keep the list downloadable, and keep it apart from sign-ups.
+- `hbi.places` holds 44,650 London businesses the food directory doesn't cover, and `hbi.place_contacts` has contact details for 11,611 it does (extract of 28 Dec 2026). They are separate tables from `hbi.listings` and sign-ups. `assets/places.js` turns everyday words into a question for `hbi_places_find`; `assets/store.js` joins the two lists.
+- To refresh: download Greater London (.osm.pbf) from download.geofabrik.de and run `docs/osm/extract.py`, `docs/osm/build.py`, `docs/osm/load.py` (they need the current food register too; paths at the top). Loading needs a one-hour token in `hbi.import_tokens` and `grant execute on function public.hbi_import_places to anon`, taken away afterwards.
+- Licence: ODbL. Keep the credit in the footer and on each listing, keep the list downloadable (`assets/data/openstreetmap-london.json.gz`), and keep it apart from sign-ups.
 - IDs look like `HBI-N123` (from the OpenStreetMap id), so links stay the same when the list is refreshed.
 - Sign-ups for these are linked through `hbi.businesses.claims_place_id`.
 
@@ -112,4 +113,4 @@ Approving makes the business public through `hbi_members`. If it claims an exist
 - `HBI_BOROUGHS` in `assets/data.js` feeds the front-page menu. The front-page picks for each borough are in `assets/data/london-front-page.json` (independent places with a top hygiene rating and a mix of types, chosen automatically).
 - The `hbi-refresh` edge function compares one council's official food register with the directory: `{key, code, area, dry}`. Places that have gone become `closed` (hidden, not deleted), new ones are added, ratings are updated. If over 8% of a council's list would close at once it does nothing and leaves a note in `hbi.area_checks`. Claimed businesses are never closed automatically.
 - It runs by itself: cron job `hbi-register-check`, every 5 minutes from 2:00 to 2:55 each night, one council a time, so the whole UK takes about a month. Results are in `hbi.area_checks` (`select * from hbi.area_checks where note is not null;` shows any that were skipped). To stop it: `select cron.unschedule('hbi-register-check');`. The key lives in the Supabase vault as `hbi_refresh_key`.
-- OpenStreetMap businesses (hairdressers, gyms and so on) cover Kensington and Chelsea only.
+- OpenStreetMap businesses (hairdressers, gyms and so on) cover all of London and aren't part of the nightly check.

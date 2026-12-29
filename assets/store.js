@@ -93,6 +93,7 @@
   const picks = { "kensington-and-chelsea": window.HBI_FEATURED };
   let borough = window.HBI_BOROUGHS.find((b) => b.slug === "kensington-and-chelsea");
   try { borough = window.HBI_BOROUGHS.find((b) => b.slug === localStorage.getItem("hbi.borough.v1")) || borough; } catch (e) { /* private mode */ }
+  const fromOsm = (p) => Object.assign(p, { source: "OpenStreetMap", region: "London", hygiene_rating: null, rating_date: null, source_extract_date: p.extract_date });
   const kept = new Map(), sizes = new Map();
 
   window.HBIStore = {
@@ -104,7 +105,6 @@
     boroughReady() { return picks[borough.slug] ? Promise.resolve() : fetch("/assets/data/london-front-page.json").then((r) => { if (!r.ok) throw new Error("list unavailable"); return r.json(); }).then((d) => { Object.assign(picks, d); }); },
     boroughNamed: (n) => { const k = (s) => String(s).toLowerCase().replace(/-/g, " ").replace(/&/g, "and").replace(/ corporation$/, "").trim(); return window.HBI_BOROUGHS.find((b) => k(b.name) === k(n)); },
     pagePath: (b) => `/business/${b.hobble_id ? `${slugify(b.name)}/${b.hobble_id}` : b.slug}`,
-inArea: (p) => /kensington|chelsea|notting|earl|holland park|portobello|knightsbridge|\b(sw3|sw5|sw7|sw10|w8|w10|w11|w14)\b/i.test(p),
     /* "Mo-Sa 10:00-18:00; Su off" in plain English, or nothing if it's too complicated to be sure. */
     hours(h) {
       const D = { Mo: "Mon", Tu: "Tue", We: "Wed", Th: "Thu", Fr: "Fri", Sa: "Sat", Su: "Sun" }, out = [];
@@ -176,8 +176,6 @@ inArea: (p) => /kensington|chelsea|notting|earl|holland park|portobello|knightsb
       const rows = await rpc("hbi_members", {});
       members = rows.map((m) => ({ ref: m.ref_no, slug: `${slugify(m.name)}-${m.ref_no}`, name: m.name, category: m.category, type: (window.HBIStore.category(m.category) || {}).name || "", area: m.area, tagline: m.tagline || "", about: m.about || "", services: m.services || [], website: m.website || "", phone: m.phone || "", socials: m.socials || "", tap: m.tap || "", hiring: m.hiring, claims: m.claims || "" }));
       if (members.length) for (const r of await rpc("hbi_shop_looks", {}).catch(() => [])) { const o = looks.get(r.ref_no) || { front: "", inside: "", look: "" }; o[r.kind] = mediaUrl(r); if (r.kind === "front" && HEX3.test(r.look)) o.look = r.look; looks.set(r.ref_no, o); }
-      const P = window.HBIPlaces, own = members.filter((m) => P.isPlace(m.claims));
-      if (own.length) await P.load().then(() => own.forEach((m) => { const p = P.get(m.claims); if (p) p.claimed = true; })).catch(() => {});
       return members.length;
     },
     /* ---- 3D shops: what an owner has added (photos, prices, a welcome video) ---- */
@@ -216,19 +214,21 @@ inArea: (p) => /kensington|chelsea|notting|earl|holland park|portobello|knightsb
     /* ---- Live directory (Supabase: hbi.listings, read-only, public data) ---- */
     /* hbi_find understands everyday words ("coffee", "chippy", "drinks"). The word lists live in hbi.search_words and hbi.search_topics. */
     async searchDirectory({ q = "", place = "", cat = "", limit = 24, offset = 0, guess = false } = {}) {
-      const P = window.HBIPlaces; await P.load().catch(() => {});
-      const FSA = ["", "food", "shops", "leisure"].includes(cat); /* the food directory has no other types */
+      const P = window.HBIPlaces, FSA = ["", "food", "shops", "leisure"].includes(cat); /* the food directory has no other types */
       /* Two directories shown as one list: types only OpenStreetMap knows (hairdressers, gyms) come first, otherwise they take turns. */
       const find = async (a, b) => {
-        const mine = P.find(a, b, cat), L = mine.rows.length, key = [a, b, cat].join("|");
-        const ro = !L ? offset : mine.typed || offset >= 2 * L ? Math.max(0, offset - L) : Math.floor(offset / 2);
-        const got = FSA ? await rpc("hbi_find", { p_q: a, p_place: b, p_cat: cat, p_limit: limit, p_offset: ro }) : [];
-        got.forEach((x) => { const c = P.contact(x.hobble_id); if (c) { x.phone = c[0]; x.website = c[1]; } });
-        const R = got.length ? Number(got[0].total) : sizes.get(key) || 0; sizes.set(key, R);
+        const mine = P.ask(a, b, cat), key = [a, b, cat].join("|"), was = sizes.get(key) || [0, 0], half = 2 * Math.min(...was);
+        /* Where this page starts in each directory. */
+        const po = mine.typed || !was[1] ? offset : offset < half ? Math.ceil(offset / 2) : was[0] > was[1] ? offset - was[1] : was[0];
+        const ro = !was[0] ? offset : mine.typed ? Math.max(0, offset - was[0]) : offset < half ? Math.floor(offset / 2) : was[1] > was[0] ? offset - was[0] : was[1];
+        const [own, got] = await Promise.all([rpc("hbi_places_find", { ...mine.args, p_limit: limit, p_offset: po }), FSA ? rpc("hbi_find", { p_q: a, p_place: mine.districts || b, p_cat: cat, p_limit: limit, p_offset: ro }) : []]);
+        own.forEach(fromOsm);
+        const L = own.length ? Number(own[0].total) : was[0], R = got.length ? Number(got[0].total) : was[1]; sizes.set(key, [L, R]);
+        if (got.length) { const c = new Map((await rpc("hbi_contacts", { p_ids: got.map((x) => x.hobble_id) }).catch(() => [])).map((x) => [x.hobble_id, x])); got.forEach((x) => { const k = c.get(x.hobble_id); if (k) { x.phone = k.phone; x.website = k.website; } }); }
         const rows = [], m = Math.min(L, R);
         for (let i = offset; i < offset + limit && i < L + R; i++) {
           const mineTurn = mine.typed ? i < L : i < 2 * m ? i % 2 === 0 : L > R, at = mine.typed ? (i < L ? i : i - L) : i < 2 * m ? i >> 1 : i - m;
-          const row = mineTurn ? mine.rows[at] : got[at - ro]; if (row) rows.push(row);
+          const row = mineTurn ? own[at - po] : got[at - ro]; if (row) rows.push(row);
         }
         const known = (got.length && got[0].understood) || "";
         /* "bank" also turns up pubs called The Bank: count those separately, so the total is honest. */
@@ -248,14 +248,14 @@ inArea: (p) => /kensington|chelsea|notting|earl|holland park|portobello|knightsb
     },
     /* The nearest businesses on the same road, from both directories. */
     async neighbours(l) {
-      const P = window.HBIPlaces, [out, inn] = String(l.postcode || l.near_postcode || "").split(/\s+/); let rows = [];
+      const [out, inn] = String(l.postcode || l.near_postcode || "").split(/\s+/); let rows = [];
       if (inn) { const ask = (o) => rpc("hbi_find", { p_q: "", p_place: `${out} ${inn[0]}`, p_cat: "", p_limit: 50, p_offset: o }); rows = await ask(0); if (rows.length === 50 && Number(rows[0].total) > 50) rows = rows.concat(await ask(50)); }
-      await P.load().catch(() => {});
-      return rows.concat(l.lat ? P.near(l.lat, l.lng, 600) : []).filter((r) => r.hobble_id !== l.hobble_id);
+      const near = l.lat ? await rpc("hbi_places_near", { p_lat: l.lat, p_lng: l.lng, p_metres: 600 }).catch(() => []) : [];
+      return rows.concat(near.map(fromOsm)).filter((r) => r.hobble_id !== l.hobble_id);
     },
     getListing(id) {
-      const P = window.HBIPlaces;
-      if (!kept.has(id)) kept.set(id, (P.isPlace(id) ? P.load().then(() => P.get(id)) : Promise.all([rpc("hbi_listing", { p_id: id }), P.load().catch(() => {})]).then(([rows]) => { const l = rows[0] || null, c = l && P.contact(id); return c ? { ...l, phone: c[0], website: c[1], opening_hours: c[2], contact_checked: c[3], contact_source: "OpenStreetMap" } : l; }))
+      id = String(id).toUpperCase();
+      if (!kept.has(id)) kept.set(id, (window.HBIPlaces.isPlace(id) ? rpc("hbi_place", { p_id: id }).then(([p]) => (p ? fromOsm(p) : null)) : Promise.all([rpc("hbi_listing", { p_id: id }), rpc("hbi_contacts", { p_ids: [id] }).catch(() => [])]).then(([[l], [c]]) => (l && c ? { ...l, phone: c.phone, website: c.website, opening_hours: c.opening_hours, contact_checked: c.checked, contact_source: "OpenStreetMap" } : l || null)))
         .catch((e) => { kept.delete(id); throw e; }));
       return kept.get(id);
     },

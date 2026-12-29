@@ -1,5 +1,5 @@
 {
-  "functions": { "api/page.js": { "includeFiles": "{index.html,assets/data.js,assets/data/openstreetmap-kensington-chelsea.json}" } },
+  "functions": { "api/page.js": { "includeFiles": "{index.html,assets/data.js}" } },
   "rewrites": [
     { "source": "/business/:slug/:id", "destination": "/api/page?k=business&slug=:slug&id=:id" },
     { "source": "/business/:slug", "destination": "/api/page?k=member&slug=:slug" },

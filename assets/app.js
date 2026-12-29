@@ -90,7 +90,6 @@
   /* ---------- views ---------- */
   const heroRow = (list) => list.slice(0, 8).map((l) => front(keep("l:" + l.hobble_id, forFront(l)), false, 480, 520)).join("");
   const seeAll = (a) => `See all ${a.total.toLocaleString("en-GB")} →`;
-  const boroughNote = (a) => (a.slug === "kensington-and-chelsea" ? "" : `Food, drink, food shops and hotels in ${a.name} so far. More types of business are on the way.`);
   function boroughSection(n) {
     const a = S.area();
     return `<section class="wrap section" data-borough-section data-n="${n}">
@@ -98,7 +97,7 @@
           <h2 class="pick-area"><label for="borough">In</label> <select id="borough" data-borough aria-label="Choose a London borough">${S.boroughs().map((b) => `<option value="${b.slug}" ${b.slug === a.slug ? "selected" : ""}>${esc(b.name)}</option>`).join("")}</select></h2>
           <a href="#/search?place=${encodeURIComponent(a.name)}" class="link-arrow" data-see-all>${seeAll(a)}</a>
         </div>
-        <p class="muted" data-borough-note>${esc(boroughNote(a))}</p>
+        <p class="muted" data-borough-note role="status"></p>
         <div class="grid" data-featured aria-live="polite">${S.featured().slice(0, n).map(listingCard).join("")}</div>
       </section>`;
   }
@@ -106,7 +105,7 @@
     const sec = main.querySelector("[data-borough-section]"), grid = sec.querySelector("[data-featured]"), note = sec.querySelector("[data-borough-note]");
     try { await (slug ? S.chooseBorough(slug) : S.boroughReady()); } catch (e) { note.textContent = "That borough couldn't load just now. Please try again."; return; }
     const a = S.area(); if (!sec.isConnected || (slug && a.slug !== slug)) return;
-    const all = sec.querySelector("[data-see-all]"); all.textContent = seeAll(a); all.href = `#/search?place=${encodeURIComponent(a.name)}`; note.textContent = boroughNote(a);
+    const all = sec.querySelector("[data-see-all]"); all.textContent = seeAll(a); all.href = `#/search?place=${encodeURIComponent(a.name)}`; note.textContent = "";
     grid.innerHTML = S.featured().slice(0, Number(sec.dataset.n)).map(listingCard).join("");
     const hero = main.querySelector("[data-hero-row]"); if (hero) hero.innerHTML = heroRow(S.featured());
     fronts(); loadRatings(grid); reveal();
@@ -181,7 +180,7 @@
   }
 
   const TYPES = [["All", ""], ["Restaurants &amp; cafés", "restaurant"], ["Takeaways", "takeaway"], ["Pubs &amp; bars", "pub"], ["Hair &amp; beauty", "hair and beauty"], ["Clothes", "clothes"], ["Gyms", "gym"], ["Convenience", "convenience"], ["Supermarkets", "supermarket"], ["Hotels", "hotel"]];
-  const DIRECTORY_CATS = ["", "shops", "trades", "food", "health", "artists", "professional", "automotive", "leisure", "general"], LOCAL_ONLY = ["trades", "health", "artists", "professional", "automotive", "general"]; /* types we only have for one borough so far */
+  const DIRECTORY_CATS = ["", "shops", "trades", "food", "health", "artists", "professional", "automotive", "leisure", "general"], LOCAL_ONLY = ["trades", "health", "artists", "professional", "automotive", "general"]; /* types we only have for London so far */
 
   function search(params) {
     const q = params.get("q") || "";
@@ -201,7 +200,7 @@
         </div>
       </section>
       ${showDirectory && LOCAL_ONLY.includes(cat) ? `
-      <section class="wrap note-wrap"><p class="note">${esc(c.name)} covers Kensington and Chelsea so far, with more areas to come. <a href="#/join">List your business</a> wherever you are.</p></section>` : ""}
+      <section class="wrap note-wrap"><p class="note">${esc(c.name)} covers the 32 London boroughs and the City so far. <a href="#/join">List your business</a> wherever you are.</p></section>` : ""}
       ${results.length ? `
       <section class="wrap section">
         <div class="section-head"><h2>HBI members</h2></div>
@@ -209,7 +208,7 @@
       </section>` : ""}
       ${showDirectory ? `
       <section class="wrap section" data-directory data-q="${esc(q)}" data-place="${esc(place)}" data-cat="${esc(cat)}">
-        <div class="section-head"><h2>${LOCAL_ONLY.includes(cat) ? "In Kensington and Chelsea" : place ? `In ${esc(place)}` : "Across the UK"}</h2><button class="btn btn-ghost btn-sm" type="button" data-walk-street>${icon("street")} See these as a street</button></div>
+        <div class="section-head"><h2>${place ? `In ${esc(place)}` : LOCAL_ONLY.includes(cat) ? "In London" : "Across the UK"}</h2><button class="btn btn-ghost btn-sm" type="button" data-walk-street>${icon("street")} See these as a street</button></div>
         <p class="muted" aria-live="polite" data-dir-count>Searching…</p>
         <div class="grid" data-dir-grid></div>
         <div class="center"><button class="btn btn-ghost" data-dir-more hidden>Show more</button></div>
@@ -268,8 +267,8 @@
         ? `2,000+ ${understood || "places"} found. Add an area or postcode to narrow it down.`
         : total
           ? total === 1 ? "1 place found" : `${total.toLocaleString("en-GB")} ${understood || "places"} found`
-          : understood ? `No ${understood} found there yet. Outside Kensington and Chelsea, HBI only lists food, drink, food shops and hotels so far.` : "Nothing found. Try another word or a wider area.";
-      if (named) count.textContent = `${kind ? `${kind.toLocaleString("en-GB")} ${understood} found in Kensington and Chelsea` : `No ${understood} here yet. We cover Kensington and Chelsea so far`}, plus ${named > 2000 ? "2,000+" : named.toLocaleString("en-GB")} food and drink ${named === 1 ? "place" : "places"} with a similar name.`;
+          : understood ? `No ${understood} found there yet. Outside London, HBI only lists food, drink, food shops and hotels so far.` : "Nothing found. Try another word or a wider area.";
+      if (named) count.textContent = `${kind ? `${kind.toLocaleString("en-GB")} ${understood} found${sec.dataset.place ? "" : " in London"}` : `No ${understood} here yet. We only list those in London so far`}, plus ${named > 2000 ? "2,000+" : named.toLocaleString("en-GB")} food and drink ${named === 1 ? "place" : "places"} with a similar name.`;
       if (total > 2000 && !named) total = 2000; else if (named > 2000) total = kind + 2000;
       more.hidden = grid.children.length >= total;
       fronts(); loadRatings(grid);
