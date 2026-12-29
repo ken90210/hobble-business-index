@@ -99,4 +99,4 @@ Approving makes the business public through `hbi_members`. If it claims an exist
 
 - An owner can add a photo of the front and one of the inside (`#/my-shop`). The front photo replaces the drawing on cards and at the top of the page, inside the same frame: the shop's sign and colours. With no photo, or one that won't load, the drawing shows as before. Never use a photo without the business's permission.
 - `coloursFrom` in `assets/shopfront.js` guesses the shopfront, wall and lettering colours from the photo, on the owner's device. The owner corrects them by tapping the photo. Lettering that would be hard to read is swapped for cream or near-black. The 3D street, cards and page all use them.
-- **Before publishing:** run `docs/sql/shop-photos.sql`, then deploy `docs/functions/hbi-shop.ts` as the `hbi-shop` function (JWT check off; it checks the owner's key itself).
+- Live in Supabase since 29 Dec 2026. The source is kept in `docs/sql/shop-photos.sql` and `docs/functions/hbi-shop.ts` (JWT check off; the function checks the owner's key itself).
