@@ -5,6 +5,22 @@
 
    For now: seed data + listings/follows saved in this browser (localStorage). */
 
+/* Web addresses. Business pages have their own (/business/fox-and-pheasant-ph/HBI-1057340); everything else is a # page on the front door.
+   HBIRoute() gives the page being shown, whichever way the address is written. */
+(function () {
+  let shownPath = location.pathname, bare = !location.hash;
+  window.HBIRoute = () => {
+    if (location.hash) return location.hash.slice(1) || "/";
+    const m = location.pathname.match(/^\/business\/([^/]+)(?:\/([^/]+))?\/?$/);
+    return m ? (m[2] ? `/l/${m[2]}` : `/b/${m[1]}`) : /^\/london(\/|$)/.test(location.pathname) ? "/london" : "/";
+  };
+  window.HBIPretty = (path) => { history.replaceState(history.state, "", path); shownPath = location.pathname; bare = true; };
+  const go = () => { if (location.hash && location.pathname !== "/") history.replaceState(history.state, "", "/" + location.hash); shownPath = location.pathname; bare = !location.hash; window.dispatchEvent(new Event("hbi:route")); };
+  window.addEventListener("hashchange", go);
+  /* Going back between two plain addresses doesn't count as a # change. */
+  window.addEventListener("popstate", () => { if (bare && !location.hash && location.pathname !== shownPath) go(); });
+})();
+
 (function () {
   const KEYS = { listings: "hbi.listings.v1", follows: "hbi.follows.v1" };
 
@@ -74,11 +90,20 @@
     if (/awaiting/i.test(v)) return { label: "Awaiting inspection", short: "Food hygiene: awaiting inspection", date: "" };
     return null;
   }
+  const picks = { "kensington-and-chelsea": window.HBI_FEATURED };
+  let borough = window.HBI_BOROUGHS.find((b) => b.slug === "kensington-and-chelsea");
+  try { borough = window.HBI_BOROUGHS.find((b) => b.slug === localStorage.getItem("hbi.borough.v1")) || borough; } catch (e) { /* private mode */ }
   const kept = new Map(), sizes = new Map();
 
   window.HBIStore = {
     understand, rating,
-    featured: () => window.HBI_FEATURED, area: () => window.HBI_AREA,
+    boroughs: () => window.HBI_BOROUGHS,
+    area: () => borough, featured: () => picks[borough.slug] || [],
+    /* The front page can show any borough. The choice is remembered on this device. */
+    async chooseBorough(slug) { const b = window.HBI_BOROUGHS.find((x) => x.slug === slug); if (!b) return; borough = b; try { localStorage.setItem("hbi.borough.v1", slug); } catch (e) { /* private mode */ } return window.HBIStore.boroughReady(); },
+    boroughReady() { return picks[borough.slug] ? Promise.resolve() : fetch("/assets/data/london-front-page.json").then((r) => { if (!r.ok) throw new Error("list unavailable"); return r.json(); }).then((d) => { Object.assign(picks, d); }); },
+    boroughNamed: (n) => { const k = (s) => String(s).toLowerCase().replace(/-/g, " ").replace(/&/g, "and").replace(/ corporation$/, "").trim(); return window.HBI_BOROUGHS.find((b) => k(b.name) === k(n)); },
+    pagePath: (b) => `/business/${b.hobble_id ? `${slugify(b.name)}/${b.hobble_id}` : b.slug}`,
 inArea: (p) => /kensington|chelsea|notting|earl|holland park|portobello|knightsbridge|\b(sw3|sw5|sw7|sw10|w8|w10|w11|w14)\b/i.test(p),
     /* "Mo-Sa 10:00-18:00; Su off" in plain English, or nothing if it's too complicated to be sure. */
     hours(h) {

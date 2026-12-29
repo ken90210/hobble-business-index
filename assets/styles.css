@@ -542,3 +542,16 @@ h1, h2 { text-wrap: balance; }
 .card-scan.busy .pick { opacity: .55; pointer-events: none; }
 .field .from-card { background: #fff8e1; border-color: #d9a400; }
 @media (max-width: 899px) { .join { display: flex; flex-direction: column; } .join > form { order: 1; } .join > .preview-wrap { order: 2; position: static; } }
+
+/* choosing a borough */
+.pick-area { display: flex; align-items: center; gap: .5rem; min-width: 0; flex: 0 1 auto; max-width: 100%; }
+.pick-area select { min-width: 0; max-width: 100%; min-height: 52px; padding: .2rem 2.6rem .2rem .8rem; border: 2px solid var(--ink); border-radius: 14px; color: var(--ink); font: inherit; letter-spacing: inherit; cursor: pointer; text-overflow: ellipsis; appearance: none; -webkit-appearance: none; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c62828' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 9 7 7 7-7'/%3E%3C/svg%3E") no-repeat right .8rem center / 1.2rem; }
+.pick-area select:hover { background-color: #f7f7f8; }
+.pick-area option { font-size: 1rem; font-weight: 500; }
+[data-borough-note]:empty { display: none; } [data-borough-note] { margin: -.6rem 0 1.2rem; }
+@media (max-width: 520px) { .pick-area { width: 100%; font-size: 1.35rem; } .pick-area select { flex: 1; } }
+/* pages written on the server */
+.town-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: .6rem; padding: 0; margin: 0; list-style: none; }
+.town-list a { display: block; padding: .75rem .9rem; min-height: 44px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; } .town-list a:hover { border-color: var(--ink); }
+.town-list span { display: block; color: #55555c; font-size: .9rem; }
+.pager { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1.5rem; }

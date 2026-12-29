@@ -100,3 +100,16 @@ Approving makes the business public through `hbi_members`. If it claims an exist
 - An owner can add a photo of the front and one of the inside (`#/my-shop`). The front photo replaces the drawing on cards and at the top of the page, inside the same frame: the shop's sign and colours. With no photo, or one that won't load, the drawing shows as before. Never use a photo without the business's permission.
 - `coloursFrom` in `assets/shopfront.js` guesses the shopfront, wall and lettering colours from the photo, on the owner's device. The owner corrects them by tapping the photo. Lettering that would be hard to read is swapped for cream or near-black. The 3D street, cards and page all use them.
 - Live in Supabase since 29 Dec 2026. The source is kept in `docs/sql/shop-photos.sql` and `docs/functions/hbi-shop.ts` (JWT check off; the function checks the owner's key itself).
+
+## Web addresses and Google
+
+- Each business has its own address: `/business/<name>/<HBI id>` (members without a listing: `/business/<name-ref>`). `api/page.js` writes these pages, `/london`, `/london/<borough>` and the site maps on the server; `vercel.json` maps the addresses. In a browser `assets/app.js` takes over. Old `#/l/...` links still work.
+- `HBIRoute()` in `assets/store.js` says which page is showing, whichever way the address is written. Listen for `hbi:route`, not `hashchange`.
+- The site map lists the borough pages, members and every Kensington and Chelsea business. Add borough slugs to `MAPPED` in `api/page.js` as their pages fill up.
+
+## Boroughs and closed businesses
+
+- `HBI_BOROUGHS` in `assets/data.js` feeds the front-page menu. The front-page picks for each borough are in `assets/data/london-front-page.json` (independent places with a top hygiene rating and a mix of types, chosen automatically).
+- The `hbi-refresh` edge function compares one council's official food register with the directory: `{key, code, area, dry}`. Places that have gone become `closed` (hidden, not deleted), new ones are added, ratings are updated. If over 8% of a council's list would close at once it does nothing and leaves a note in `hbi.area_checks`. Claimed businesses are never closed automatically.
+- Last run for the whole UK: 29 Dec 2026. It isn't on a timer yet.
+- OpenStreetMap businesses (hairdressers, gyms and so on) cover Kensington and Chelsea only.

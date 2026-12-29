@@ -2,7 +2,7 @@
    The reading happens on the person's own device. The photo is never uploaded or kept.
    The reader (about 5 MB) is only downloaded when somebody uses it. */
 window.HBICard = (function () {
-  const HERE = new URL("assets/vendor/", document.baseURI).href;
+  const HERE = new URL("/assets/vendor/", document.baseURI).href;
   const script = (src, ready) => (ready() ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error("The card reader couldn't load. Check your connection and try again.")); document.head.append(s); }));
   /* Can this device use the faster reader? */
   const FAST = (() => { try { return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])); } catch (e) { return false; } })();

@@ -23,7 +23,7 @@
   }
 
   function parseHash() {
-    const raw = location.hash.replace(/^#/, "") || "/";
+    const raw = window.HBIRoute();
     const [path, qs] = raw.split("?");
     return { parts: path.split("/").filter(Boolean), params: new URLSearchParams(qs || "") };
   }
@@ -49,7 +49,7 @@
     const cat = S.category(b.category), site = safeUrl(b.website);
     return `
       <article class="card biz-card reveal">
-        <a class="card-link" href="#/b/${esc(b.slug)}" aria-label="View ${esc(b.name)}"></a>
+        <a class="card-link" href="${b.ref ? esc(S.pagePath(b)) : `#/b/${esc(b.slug)}`}" aria-label="View ${esc(b.name)}"></a>
         ${front(keep("m:" + b.slug, forFront(b)))}
         <div class="biz-body">
           <p class="biz-cat">${icon(b.category)} ${esc((cat && cat.name) || b.type || "")}</p>
@@ -88,8 +88,31 @@
   }
 
   /* ---------- views ---------- */
+  const heroRow = (list) => list.slice(0, 8).map((l) => front(keep("l:" + l.hobble_id, forFront(l)), false, 480, 520)).join("");
+  const seeAll = (a) => `See all ${a.total.toLocaleString("en-GB")} →`;
+  const boroughNote = (a) => (a.slug === "kensington-and-chelsea" ? "" : `Food, drink, food shops and hotels in ${a.name} so far. More types of business are on the way.`);
+  function boroughSection(n) {
+    const a = S.area();
+    return `<section class="wrap section" data-borough-section data-n="${n}">
+        <div class="section-head">
+          <h2 class="pick-area"><label for="borough">In</label> <select id="borough" data-borough aria-label="Choose a London borough">${S.boroughs().map((b) => `<option value="${b.slug}" ${b.slug === a.slug ? "selected" : ""}>${esc(b.name)}</option>`).join("")}</select></h2>
+          <a href="#/search?place=${encodeURIComponent(a.name)}" class="link-arrow" data-see-all>${seeAll(a)}</a>
+        </div>
+        <p class="muted" data-borough-note>${esc(boroughNote(a))}</p>
+        <div class="grid" data-featured aria-live="polite">${S.featured().slice(0, n).map(listingCard).join("")}</div>
+      </section>`;
+  }
+  async function showBorough(slug) {
+    const sec = main.querySelector("[data-borough-section]"), grid = sec.querySelector("[data-featured]"), note = sec.querySelector("[data-borough-note]");
+    try { await (slug ? S.chooseBorough(slug) : S.boroughReady()); } catch (e) { note.textContent = "That borough couldn't load just now. Please try again."; return; }
+    const a = S.area(); if (!sec.isConnected || (slug && a.slug !== slug)) return;
+    const all = sec.querySelector("[data-see-all]"); all.textContent = seeAll(a); all.href = `#/search?place=${encodeURIComponent(a.name)}`; note.textContent = boroughNote(a);
+    grid.innerHTML = S.featured().slice(0, Number(sec.dataset.n)).map(listingCard).join("");
+    const hero = main.querySelector("[data-hero-row]"); if (hero) hero.innerHTML = heroRow(S.featured());
+    fronts(); loadRatings(grid); reveal();
+  }
   function home() {
-    const featured = S.featured(), area = S.area(), areaHref = `#/search?place=${encodeURIComponent(area.name)}`;
+    const featured = S.featured();
     return `
       <section class="hero">
         <div class="wrap hero-copy">
@@ -101,17 +124,11 @@
             ${S.categories().slice(0, 5).map((c) => `<a class="chip" href="#/search?cat=${c.id}">${icon(c.id)} ${esc(c.name)}</a>`).join("")}
           </div>
         </div>
-        <div class="hero-street" aria-hidden="true"><div class="hero-row">${featured.slice(0, 8).map((l) => front(keep("l:" + l.hobble_id, forFront(l)), false, 480, 520)).join("")}</div></div>
+        <div class="hero-street" aria-hidden="true"><div class="hero-row" data-hero-row>${heroRow(featured)}</div></div>
         <div class="hero-walk"><button class="btn btn-light" type="button" data-walk-street>${icon("street")} Walk down this street</button></div>
       </section>
 
-      <section class="wrap section">
-        <div class="section-head">
-          <h2>In ${esc(area.name)}</h2>
-          <a href="${areaHref}" class="link-arrow">See all ${area.total.toLocaleString("en-GB")} →</a>
-        </div>
-        <div class="grid" data-featured>${featured.slice(0, 6).map(listingCard).join("")}</div>
-      </section>
+      ${boroughSection(6)}
 
       <section class="band">
         <div class="wrap two-col">
@@ -192,7 +209,7 @@
       </section>` : ""}
       ${showDirectory ? `
       <section class="wrap section" data-directory data-q="${esc(q)}" data-place="${esc(place)}" data-cat="${esc(cat)}">
-        <div class="section-head"><h2>${LOCAL_ONLY.includes(cat) ? "In Kensington and Chelsea" : "Across the UK"}</h2><button class="btn btn-ghost btn-sm" type="button" data-walk-street>${icon("street")} See these as a street</button></div>
+        <div class="section-head"><h2>${LOCAL_ONLY.includes(cat) ? "In Kensington and Chelsea" : place ? `In ${esc(place)}` : "Across the UK"}</h2><button class="btn btn-ghost btn-sm" type="button" data-walk-street>${icon("street")} See these as a street</button></div>
         <p class="muted" aria-live="polite" data-dir-count>Searching…</p>
         <div class="grid" data-dir-grid></div>
         <div class="center"><button class="btn btn-ghost" data-dir-more hidden>Show more</button></div>
@@ -202,10 +219,7 @@
         <div class="empty"><h3>${hiring ? "Nobody is hiring on HBI yet" : c ? `No ${esc(c.name.toLowerCase())} businesses here yet` : "Nothing here yet"}</h3><p>${hiring ? "Businesses will show here when they say they're hiring." : "Be the first. It's free to list."}</p><a class="btn btn-accent" href="#/join">List your business</a></div>
       </section>` : ""}
       ${!q && !place && !cat && !hiring ? `
-      <section class="wrap section">
-        <div class="section-head"><h2>In ${esc(S.area().name)}</h2><a href="#/search?place=${encodeURIComponent(S.area().name)}" class="link-arrow">See all ${S.area().total.toLocaleString("en-GB")} →</a></div>
-        <div class="grid" data-featured>${S.featured().map(listingCard).join("")}</div>
-      </section>` : ""}`;
+      ${boroughSection(20)}` : ""}`;
   }
 
   const place = (l) => [l.address.replace(/,\s*LONDON$/i, ""), l.postcode || l.area_code || (l.address ? "" : l.local_authority)].filter(Boolean).join(", ");
@@ -213,7 +227,7 @@
   function listingCard(l) {
     return `
       <article class="card biz-card reveal" data-id="${esc(l.hobble_id)}" ${l.hygiene_rating === undefined ? "" : `data-rated="1"`}>
-        <a class="card-link" href="#/l/${esc(l.hobble_id)}" aria-label="View ${esc(l.name)}"></a>
+        <a class="card-link" href="${esc(S.pagePath(l))}" aria-label="View ${esc(l.name)}"></a>
         ${front(keep("l:" + l.hobble_id, forFront(l)))}
         <div class="biz-body">
           <p class="biz-cat">${icon(catOf(l))} ${esc(l.subcategory)}</p>
@@ -268,6 +282,7 @@
   const MARKETS = [["Portobello Road", "portobello-road", 51.517, -0.2057], ["Camden", "camden", 51.5414, -0.146], ["Borough", "borough", 51.5055, -0.091], ["Spitalfields", "spitalfields", 51.5196, -0.0755], ["Covent Garden", "covent-garden", 51.512, -0.1227]];
   const metres = (a, b, c, d) => Math.hypot(a - c, (b - d) * 0.62) * 111000;
   const SITE = "https://hobblebusinessindex.world/";
+  const canonical = (path) => { const c = document.querySelector('link[rel="canonical"]'); if (c) c.href = new URL(path, SITE).href; };
 
   function listingPage(id) {
     setTimeout(async () => {
@@ -280,10 +295,11 @@
       if (!l) { box.innerHTML = `<div class="wrap section"><div class="empty"><h1>${failed ? "We couldn't load this business" : "Not on the index"}</h1><p>${failed ? "Please check your connection and try again." : "We couldn't find that business."}</p><a class="btn btn-accent" href="#/search">Back to search</a></div></div>`; return; }
       document.title = `${l.name}, ${l.postcode || l.area_code || l.local_authority} | Hobble Business Index`;
       const where = [l.street && !/^\d/.test(l.street) ? `on ${l.street}` : "", l.local_authority ? `in ${l.local_authority}` : ""].filter(Boolean).join(" ");
-      box.innerHTML = profilePage({ id: l.hobble_id, name: l.name, kind: l.subcategory, front: forFront(l), hash: `#/l/${l.hobble_id}`, area: l.local_authority, address: place(l), postcode: l.postcode, lat: l.lat, lng: l.lng,
+      box.innerHTML = profilePage({ id: l.hobble_id, name: l.name, kind: l.subcategory, front: forFront(l), hash: S.pagePath(l).slice(1), area: l.local_authority, address: place(l), postcode: l.postcode, lat: l.lat, lng: l.lng,
         about: (own && own.about) || `${l.name} is listed under “${l.subcategory}” ${where}.`, rating: S.rating(l), claimed: l.claimed, listing: l,
         tagline: own && own.tagline, services: (own && own.services) || [], hiring: own && own.hiring, website: (own && safeUrl(own.website)) || safeUrl(l.website), phone: (own && own.phone) || l.phone, hours: S.hours(l.opening_hours), socials: own ? own.socials.split(/[\s,]+/).map(safeUrl).filter(Boolean) : [] });
       if (own && own.tap) S.tapProfile(own.tap).then(showTap).catch(() => {});
+      if (parseHash().parts[0] === "l") window.HBIPretty(S.pagePath(l)); canonical(S.pagePath(l));
       afterProfile(l);
     });
     return `<div data-listing><section class="wrap section"><p class="muted">Loading…</p></section></div>`;
@@ -293,9 +309,9 @@
     const b = S.get(slug);
     if (!b) return notFound();
     const cat = S.category(b.category);
-    setTimeout(() => afterProfile(null, b));
+    setTimeout(() => { if (b.ref) { if (parseHash().parts[0] === "b") window.HBIPretty(S.pagePath(b)); canonical(S.pagePath(b)); } afterProfile(null, b); });
     document.title = `${b.name} | Hobble Business Index`;
-    return profilePage({ id: b.slug, name: b.name, kind: b.type || (cat && cat.name) || "", front: forFront(b), hash: `#/b/${b.slug}`, area: b.area, tagline: b.tagline, about: b.about || "No description yet.", services: b.services || [], hiring: b.hiring, sample: b.sample, local: b.local, member: true, cat,
+    return profilePage({ id: b.slug, name: b.name, kind: b.type || (cat && cat.name) || "", front: forFront(b), hash: b.ref ? S.pagePath(b).slice(1) : `#/b/${b.slug}`, area: b.area, tagline: b.tagline, about: b.about || "No description yet.", services: b.services || [], hiring: b.hiring, sample: b.sample, local: b.local, member: true, cat,
       website: safeUrl(b.website), email: b.email, phone: b.phone, socials: (b.socials || "").split(/[\s,]+/).map(safeUrl).filter(Boolean), tap: b.tap });
   }
 
@@ -388,7 +404,7 @@
     showPhotos(l ? l.hobble_id : m.slug, (l || m).name);
     bind(); fronts(); reveal();
     const ld = document.createElement("script"); ld.type = "application/ld+json"; ld.id = "ld";
-    const d = { "@context": "https://schema.org", "@type": l ? (/pub/i.test(l.subcategory) ? "BarOrPub" : /hotel/i.test(l.subcategory) ? "LodgingBusiness" : /restaurant|takeaway/i.test(l.subcategory) ? "FoodEstablishment" : ({ health: "HealthAndBeautyBusiness", professional: "ProfessionalService", automotive: "AutomotiveBusiness", trades: "LocalBusiness", leisure: "EntertainmentBusiness", general: "LocalBusiness" }[l.category] || "Store")) : "LocalBusiness", name: (l || m).name, url: SITE + (l ? `#/l/${l.hobble_id}` : `#/b/${m.slug}`) };
+    const d = { "@context": "https://schema.org", "@type": l ? (/pub/i.test(l.subcategory) ? "BarOrPub" : /hotel/i.test(l.subcategory) ? "LodgingBusiness" : /restaurant|takeaway/i.test(l.subcategory) ? "FoodEstablishment" : ({ health: "HealthAndBeautyBusiness", professional: "ProfessionalService", automotive: "AutomotiveBusiness", trades: "LocalBusiness", leisure: "EntertainmentBusiness", general: "LocalBusiness" }[l.category] || "Store")) : "LocalBusiness", name: (l || m).name, url: SITE + (l || m.ref ? S.pagePath(l || m).slice(1) : `#/b/${m.slug}`) };
     if (l) { d.identifier = l.hobble_id; d.address = { "@type": "PostalAddress", streetAddress: l.address, postalCode: l.postcode || undefined, addressRegion: l.region || undefined, addressCountry: "GB" }; if (l.lat) d.geo = { "@type": "GeoCoordinates", latitude: l.lat, longitude: l.lng }; }
     else { if (m.email) d.email = m.email; if (m.phone) d.telephone = m.phone; if (m.website) d.sameAs = safeUrl(m.website); }
     if (!(m && m.sample)) { document.getElementById("ld")?.remove(); ld.textContent = JSON.stringify(d); document.head.append(ld); }
@@ -414,7 +430,7 @@
   }
   async function showQr(url, name) {
     const dlg = document.getElementById("qr");
-    if (!window.qrcode) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "assets/vendor/qrcode.js"; s.onload = ok; s.onerror = no; document.head.append(s); });
+    if (!window.qrcode) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "/assets/vendor/qrcode.js"; s.onload = ok; s.onerror = no; document.head.append(s); });
     const q = window.qrcode(0, "M"); q.addData(url); q.make();
     dlg.querySelector("[data-qr-img]").innerHTML = q.createSvgTag({ cellSize: 6, margin: 12, scalable: true }); dlg.querySelector("[data-qr-title]").textContent = name;
     dlg.querySelector("[data-qr-copy]").onclick = async () => { try { await navigator.clipboard.writeText(url); toast("Link copied"); } catch (e) { toast(url); } };
@@ -524,7 +540,8 @@
   /* ---------- router ---------- */
   function render() {
     const { parts, params } = parseHash();
-    const [p0, p1] = parts;
+    const [p0, p1] = parts, ready = main.querySelector("[data-ssr]"); /* the server already wrote this page */
+    if (p0 === "london") { if (!ready) location.reload(); else closeMenu(); return; }
     let html; known.clear(); document.getElementById("ld")?.remove(); document.title = "Hobble Business Index — find local businesses, makers & traders";
     if (!p0) html = home();
     else if (p0 === "search") html = search(params);
@@ -538,7 +555,9 @@
     else if (p0 === "admin") html = window.HBIAdmin.page();
     else html = notFound();
 
-    main.innerHTML = html;
+    const same = ready && ready.dataset.ssr === decodeURIComponent(p1 || "") && (p0 === "l" || (p0 === "b" && !S.get(p1)));
+    if (!same) main.innerHTML = html; else if (p0 === "l") ready.removeAttribute("data-ssr");
+    if (!same && p0 !== "l" && p0 !== "b") canonical("/");
     document.querySelectorAll(".nav a").forEach((a) =>
       a.classList.toggle("active", a.getAttribute("href") === `#/${p0 || ""}`));
     closeMenu();
@@ -549,6 +568,7 @@
     if (p0 === "admin") window.HBIAdmin.bind(main, params);
     if (p0 === "my-shop") window.HBIMyShop.bind(main, params);
     const feat = main.querySelector("[data-featured]"); if (feat) loadRatings(feat);
+    const pickArea = main.querySelector("[data-borough]"); if (pickArea) { pickArea.addEventListener("change", () => showBorough(pickArea.value)); if (!S.featured().length) showBorough(); }
     reveal();
   }
   function fronts() { main.querySelectorAll("canvas[data-key]").forEach((el) => { const b = known.get(el.dataset.key); el.removeAttribute("data-key"); if (b) window.HBIFront.mount(el, b); }); }
@@ -717,7 +737,12 @@
   });
 
   document.querySelector("[data-year]").textContent = new Date().getFullYear();
-  window.addEventListener("hashchange", render);
+  window.addEventListener("hbi:route", render);
+  /* Business links are real addresses, opened here without reloading the page. */
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest('a[href^="/business/"]'); if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target) return;
+    const [, , slug, id] = a.getAttribute("href").split("/"); e.preventDefault(); location.hash = id ? `#/l/${id}` : `#/b/${slug}`;
+  });
   render();
   /* Approved sign-ups arrive a moment later. Redraw only pages that show them, never a form. */
   S.loadMembers().then((n) => { const { parts, params } = parseHash(), p = parts[0]; if (n && (["b", "l", "street"].includes(p) || (p === "search" && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)))) render(); }).catch(() => {});

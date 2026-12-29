@@ -6,7 +6,7 @@
   const KEY = "hbi.view.v1";
   let street = null, on = false, busy = false;
 
-  const route = () => (location.hash.replace(/^#/, "") || "/").split("?")[0];
+  const route = () => window.HBIRoute().split("?")[0];
   const streetRoute = () => /^\/?(search)?\/?$|^\/street\/.+/.test(route());
   const isStreet = () => /^\/street\//.test(route());
   const save = (v) => { try { localStorage.setItem(KEY, v); } catch (e) { /* private mode */ } };
@@ -30,7 +30,7 @@
     try {
       if (!street) street = (await import("./street.js")).createStreet(box, { leave });
       box.street = street;
-      if (!streetRoute()) { const m = location.hash.match(/^#\/[bl]\/([^?]+)/); location.hash = m ? `#/street/${m[1]}` : "#/"; }
+      if (!streetRoute()) { const m = route().match(/^\/[bl]\/([^?]+)/); location.hash = m ? `#/street/${m[1]}` : "#/"; }
       on = true; paint(); street.start();
     } catch (e) {
       console.error(e);
@@ -50,7 +50,7 @@
     if (on) { leave(); save("static"); } else { save("3d"); enter(); }
   });
   /* Pages such as Pricing and List your business are always text. */
-  window.addEventListener("hashchange", () => {
+  window.addEventListener("hbi:route", () => {
     if (!on) { if (isStreet()) enter(); return; }
     if (streetRoute()) street.load(); else leave();
   });

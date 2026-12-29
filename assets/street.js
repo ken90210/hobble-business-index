@@ -307,6 +307,7 @@ export function createStreet(root, { leave }) {
       } catch (e) { failed = true; }
     } else {
       const home = !p.q && !p.place && !p.cat && !p.hiring;
+      if (home) await S.boroughReady().catch(() => {}); if (my !== token) return;
       list = home ? S.featured().map(listing) : next || p.place ? [] : S.search(p).map(member);
       const cat = S.category(p.cat); plateText = p.place || p.q || (cat && cat.name) || (p.hiring ? "Hiring now" : S.area().name); plateCode = p.place ? p.q || (cat && cat.name) || "" : home ? "London" : "";
       const live = !p.hiring && DIRECTORY_CATS.includes(p.cat) && (p.q || p.place || p.cat);
@@ -329,7 +330,7 @@ export function createStreet(root, { leave }) {
     info.textContent = failed ? "The live directory couldn't load just now. Please try again."
       : !shops.length ? "Nothing found. Try another word or a wider area."
       : real ? `${shops.length} businesses on ${plateText}, in house number order`
-      : !id && !p.q && !p.place && !p.cat && !p.hiring ? `${shops.length} businesses from around the borough`
+      : !id && !p.q && !p.place && !p.cat && !p.hiring ? `${shops.length} businesses from around ${S.area().name}`
       : `${shops.length} ${shops.length === 1 ? "business" : "businesses"} on this street${total > shops.length ? ` · ${total >= 2000 ? "2,000+" : total.toLocaleString("en-GB")} found` : ""}`;
     const want = focusId || id, i = want ? shops.findIndex((b) => b.id === want) : -1; focusId = "";
     if (i >= 0) { const z = -shops[i].slot * GAP; Object.assign(pos, { x: 0, y: EYE, z: z + 7, a: 0, p: 0 }); Object.assign(to, pos); if (id && /[?&]in=1/.test(location.hash)) { Object.assign(pos, spot(i, doorX(i), 3.4)); Object.assign(to, pos); current = -1; stepIn(i); } else visit(i); return; }

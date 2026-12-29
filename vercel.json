@@ -1,0 +1,11 @@
+{
+  "functions": { "api/page.js": { "includeFiles": "{index.html,assets/data.js,assets/data/openstreetmap-kensington-chelsea.json}" } },
+  "rewrites": [
+    { "source": "/business/:slug/:id", "destination": "/api/page?k=business&slug=:slug&id=:id" },
+    { "source": "/business/:slug", "destination": "/api/page?k=member&slug=:slug" },
+    { "source": "/london", "destination": "/api/page?k=london" },
+    { "source": "/london/:slug", "destination": "/api/page?k=london&slug=:slug" },
+    { "source": "/sitemap.xml", "destination": "/api/page?k=sitemap" },
+    { "source": "/sitemap-:name.xml", "destination": "/api/page?k=sitemap&name=:name" }
+  ]
+}

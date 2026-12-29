@@ -1,7 +1,7 @@
 /* Businesses from OpenStreetMap (Kensington and Chelsea for now), kept apart from the live directory and from sign-ups.
    The list is one file, fetched the first time somebody searches, opens a business or turns on 3D. */
 window.HBIPlaces = (function () {
-  const FILE = "assets/data/openstreetmap-kensington-chelsea.json";
+  const FILE = "/assets/data/openstreetmap-kensington-chelsea.json";
   let ready = null, list = [], byId = new Map(), contacts = {}, extract = "";
   const plain = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[’']/g, "");
 
@@ -72,8 +72,9 @@ event venues|Events Venue|venue,venues,party venue,event venue`.split("\n").map(
     const s = plain(q).trim().replace(/\s+/g, " "); let rest = ` ${s} `; const topics = [];
     for (const { w, whole, t } of WORDS) { if (whole ? w !== s : !rest.includes(` ${w} `)) continue; rest = rest.replace(` ${w} `, "  "); if (!topics.includes(t)) topics.push(t); }
     const words = rest.split(/\s+/).filter((w) => w && !SKIP.has(w)), kinds = new Set(topics.flatMap((t) => t.kinds)), pc = String(place || "").toUpperCase().replace(/\s/g, ""), isPc = /^[A-Z]{1,2}\d[0-9A-Z]?(\d[A-Z]{0,2})?$/.test(pc), pl = plain(place).trim(), codes = (AREAS[pl] || "").split(" ");
+    const borough = window.HBIStore.boroughNamed(place);
     const hit = (p) => (!topics.length || kinds.has(p.subcategory)) && words.every((w) => p._w.includes(w) || (w.length > 3 && w.endsWith("s") && p._w.includes(w.slice(0, -1))));
-    const rows = list.filter((p) => (!cat || p.category === cat) && (!place || (isPc ? (p.postcode || p.near_postcode).replace(" ", "").startsWith(pc) : p._p.includes(pl) || codes.includes((p.postcode || p.near_postcode).split(" ")[0]))) && (!s || hit(p) || (s.length > 2 && !topics.some((t) => t.words.includes("!" + s)) && p._w.includes(s))));
+    const rows = list.filter((p) => (!cat || p.category === cat) && (!place || (borough ? p.local_authority === borough.council : isPc ? (p.postcode || p.near_postcode).replace(" ", "").startsWith(pc) : p._p.includes(pl) || codes.includes((p.postcode || p.near_postcode).split(" ")[0]))) && (!s || hit(p) || (s.length > 2 && !topics.some((t) => t.words.includes("!" + s)) && p._w.includes(s))));
     const rank = (p) => (!s ? 0 : p._n.startsWith(s) ? 0 : p._n.includes(s) ? 1 : 2);
     return { rows: rows.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)), label: topics.map((t) => t.label).join(" + "), typed: topics.length > 0 };
   }
