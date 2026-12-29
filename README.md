@@ -111,5 +111,5 @@ Approving makes the business public through `hbi_members`. If it claims an exist
 
 - `HBI_BOROUGHS` in `assets/data.js` feeds the front-page menu. The front-page picks for each borough are in `assets/data/london-front-page.json` (independent places with a top hygiene rating and a mix of types, chosen automatically).
 - The `hbi-refresh` edge function compares one council's official food register with the directory: `{key, code, area, dry}`. Places that have gone become `closed` (hidden, not deleted), new ones are added, ratings are updated. If over 8% of a council's list would close at once it does nothing and leaves a note in `hbi.area_checks`. Claimed businesses are never closed automatically.
-- Last run for the whole UK: 29 Dec 2026. It isn't on a timer yet.
+- It runs by itself: cron job `hbi-register-check`, every 5 minutes from 2:00 to 2:55 each night, one council a time, so the whole UK takes about a month. Results are in `hbi.area_checks` (`select * from hbi.area_checks where note is not null;` shows any that were skipped). To stop it: `select cron.unschedule('hbi-register-check');`. The key lives in the Supabase vault as `hbi_refresh_key`.
 - OpenStreetMap businesses (hairdressers, gyms and so on) cover Kensington and Chelsea only.
