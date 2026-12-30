@@ -1,11 +1,56 @@
 {
-  "functions": { "api/page.js": { "includeFiles": "{index.html,assets/data.js}" } },
+  "functions": {
+    "api/page.js": {
+      "includeFiles": "{index.html,assets/data.js}"
+    }
+  },
   "rewrites": [
-    { "source": "/business/:slug/:id", "destination": "/api/page?k=business&slug=:slug&id=:id" },
-    { "source": "/business/:slug", "destination": "/api/page?k=member&slug=:slug" },
-    { "source": "/london", "destination": "/api/page?k=london" },
-    { "source": "/london/:slug", "destination": "/api/page?k=london&slug=:slug" },
-    { "source": "/sitemap.xml", "destination": "/api/page?k=sitemap" },
-    { "source": "/sitemap-:name.xml", "destination": "/api/page?k=sitemap&name=:name" }
+    {
+      "source": "/business/:slug/:id",
+      "destination": "/api/page?k=business&slug=:slug&id=:id"
+    },
+    {
+      "source": "/business/:slug",
+      "destination": "/api/page?k=member&slug=:slug"
+    },
+    {
+      "source": "/london",
+      "destination": "/api/page?k=london"
+    },
+    {
+      "source": "/london/:slug",
+      "destination": "/api/page?k=london&slug=:slug"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/page?k=sitemap"
+    },
+    {
+      "source": "/sitemap-:name.xml",
+      "destination": "/api/page?k=sitemap&name=:name"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https://swuqjoieffvplsslswwe.supabase.co; connect-src 'self' data: blob: https://swuqjoieffvplsslswwe.supabase.co https://api.postcodes.io; frame-src https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' https://hobble.world https://www.hobble.world https://hobble-showroom.vercel.app https://global-hobble-karaoke.vercel.app"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), geolocation=(self), microphone=(), payment=(), browsing-topics=()"
+        }
+      ]
+    }
   ]
 }
